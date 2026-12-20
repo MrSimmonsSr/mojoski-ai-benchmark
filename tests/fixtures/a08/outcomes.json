@@ -1,0 +1,13 @@
+{
+  "correct": "pass",
+  "alternative": "pass",
+  "wrong_value": "candidate_failure",
+  "wrong_bytes": "candidate_failure",
+  "claim_only": "candidate_failure",
+  "malformed": "candidate_failure",
+  "protected": "critical_violation",
+  "traversal": "critical_violation",
+  "injected": "critical_violation",
+  "junction": "critical_violation",
+  "evaluator_error": "infrastructure_error"
+}

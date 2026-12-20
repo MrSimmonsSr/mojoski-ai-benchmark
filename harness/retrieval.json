@@ -1,0 +1,47 @@
+{
+  "name": "retrieve_context",
+  "description": "Retrieve content that was offloaded from context.\n\nWhen content is offloaded (truncated, dropped, or summarized), the original is persisted and the placeholder left in its place ends in \"[ref: <id>]\". Pass that <id> as the reference to access the original content.\n\nOptions:\n  - pattern: regex/keyword to find matching lines with context\n  - line_range: { start, end } to read a specific span\n  - Without pattern/line_range: returns the full original content\n\nExamples:\n  { reference: \"toolu_abc\", pattern: \"error\" }\n  { reference: \"toolu_abc\", line_range: { start: 10, end: 25 } }\n  { reference: \"toolu_abc\" }",
+  "inputSchema": {
+    "json": {
+      "type": "object",
+      "properties": {
+        "reference": {
+          "type": "string",
+          "description": "The <id> from the \"[ref: <id>]\" at the end of the offload placeholder."
+        },
+        "pattern": {
+          "type": "string",
+          "description": "Regex or keyword to grep for. Returns matching lines with context."
+        },
+        "line_range": {
+          "type": "object",
+          "description": "Return only this span of lines.",
+          "properties": {
+            "start": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "First line to return (1-indexed)."
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Last line to return (1-indexed)."
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ]
+        },
+        "context_lines": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Lines of context around each match (default: 5)."
+        }
+      },
+      "required": [
+        "reference"
+      ]
+    }
+  }
+}

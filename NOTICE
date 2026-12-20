@@ -1,0 +1,14 @@
+Mojoski AI Benchmark
+
+This distribution includes the retrieve_context tool declaration in
+harness/retrieval.json from Strands Agents SDK for Python 1.69.0
+(strands/_context_manager/retrieval_tool.py), licensed under the Apache
+License, Version 2.0. See LICENSE for the license text.
+
+Strands Agents SDK for Python
+https://github.com/strands-agents/sdk-python
+Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+The benchmark stores the declaration as JSON. In harness/strands_workflow.py,
+workflow_specs restricts additional fields and adds instructions about
+allowed fields and integer arguments to the runtime copy.

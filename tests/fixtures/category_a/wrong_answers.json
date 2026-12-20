@@ -1,0 +1,13 @@
+{
+  "A01": {"available": 23},
+  "A02": {"invoice": "INV-17", "outstanding_cents": 4650},
+  "A03": {"file": "src/worker.py", "line": 1, "value": 48},
+  "A04": {"policy": "TR-4", "daily_cents": 4500, "currency": "EUR"},
+  "A05": {"tickets": ["T-15", "T-21", "T-24"]},
+  "A06": {"products": ["P-2", "P-5", "P-7"]},
+  "A07": {"contact": "E-7", "cleared": "office"},
+  "A09": {"remaining": 17},
+  "A10": {"service": "relay", "cause": "disk_full"},
+  "A11": {"account": "AC-5", "current": "basic", "proposed": "plus", "approval": "approved", "applied": true},
+  "A12": {"site": "North", "cause": "flooding", "reopens": "2026-06-12"}
+}

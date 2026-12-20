@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mojoski-ai"
+version = "0.1.0"
+description = "Mojoski AI Benchmark for evaluating local Ollama models on inference, cognitive and agentic tasks"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+
+[project.scripts]
+mojoski-ai = "harness.benchmark:main"
+
+# Install editable so source-relative fixtures and results stay in the checkout.
+# Runtime dependencies are installed separately from requirements.lock.txt.
+[tool.setuptools]
+packages = ["harness", "exercises", "evaluators", "fixtures", "tools"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+harness = ["retrieval.json"]

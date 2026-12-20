@@ -1,0 +1,165 @@
+"""Set up the project's private Windows Python environment without running a benchmark."""
+import argparse
+import ctypes
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+
+
+ROOT = Path(__file__).resolve().parent
+PRIVATE = ("results", "results/journals", "sandboxes")
+
+
+def require_directory(path):
+    """Refuse redirected or non-directory paths rather than changing their targets."""
+    if path.is_symlink() or path.is_junction() or (path.exists() and not path.is_dir()):
+        raise ValueError(f"Not a regular directory: {path}")
+
+
+def check_host():
+    """Require native Windows x64 CPython 3.13 and regular user privileges."""
+    if (sys.platform != "win32" or sys.implementation.name != "cpython"
+            or sys.version_info[:2] != (3, 13) or sys.maxsize <= 2**32
+            or platform.machine().upper() not in ("AMD64", "X86_64")):
+        raise ValueError("Use native Windows x64 CPython 3.13. See INSTALL.md.")
+    if ctypes.windll.shell32.IsUserAnAdmin():
+        raise ValueError("Run setup as your regular Windows user, not as administrator.")
+
+
+def run(*args):
+    """Run a native executable from the project folder, stopping on failure."""
+    subprocess.run([str(a) for a in args], cwd=ROOT, check=True)
+
+
+def python_setup():
+    """Prepare the private venv, locked dependencies and CLI; return the verified interpreter."""
+    venv = ROOT / ".venv"
+    folders = [ROOT / name for name in PRIVATE]
+    for folder in [venv, *folders]:
+        require_directory(folder)
+    python = venv / "Scripts/python.exe"
+    if venv.exists():
+        # Do not repair, clear or reuse a foreign/shared environment.
+        for path in (venv / "Scripts", venv / "Lib", venv / "Lib/site-packages"):
+            require_directory(path)
+        cfg = venv / "pyvenv.cfg"
+        if (not cfg.is_file() or cfg.is_symlink() or not python.is_file()
+                or python.is_symlink()
+                or "include-system-site-packages = false" not in
+                cfg.read_text(encoding="utf-8").lower().splitlines()):
+            raise ValueError("Existing .venv is not a private Windows environment. See INSTALL.md.")
+        print("Using existing .venv", flush=True)
+    else:
+        print("Creating .venv", flush=True)
+        run(sys.executable, "-I", "-m", "venv", venv)
+    # Verify the interpreter is actually a private environment of the supported version.
+    run(python, "-I", "-c",
+        "import pathlib,sys,platform; "
+        "assert sys.platform == 'win32' and sys.version_info[:2] == (3,13) "
+        "and sys.maxsize > 2**32 and platform.machine().upper() in ('AMD64','X86_64') "
+        "and sys.prefix != sys.base_prefix "
+        "and pathlib.Path(sys.prefix).resolve() == pathlib.Path('.venv').resolve(), "
+        "'Unexpected virtual environment'")
+    print("Installing locked Python packages", flush=True)
+    pip = (python, "-I", "-m", "pip", "--disable-pip-version-check")
+    run(*pip, "install", "--only-binary=:all:", "-r", "requirements.lock.txt")
+    print("Registering mojoski-ai", flush=True)
+    # The isolated build uses setuptools pinned in pyproject.toml.
+    run(*pip, "install", "--only-binary=:all:", "--no-deps", "-e", ".")
+    run(python, "-I", "-m", "pip", "check")
+    print("Preparing private results and sandbox folders", flush=True)
+    for folder in folders:
+        require_directory(folder)
+        folder.mkdir(mode=0o700, exist_ok=True)
+    return python
+
+
+def check_image(pull=False):
+    """Run inside the new venv; inspect the local engine and reuse worker image policy."""
+    from harness.coding_isolation import IMAGE
+    from harness.docker_worker import DockerWorker
+
+    local = os.environ.get("LOCALAPPDATA")
+    if not local or os.environ.get("DOCKER_CONTEXT"):
+        raise ValueError("Use the local Docker Desktop engine without DOCKER_CONTEXT.")
+    binary = Path(local) / "Programs/DockerDesktop/resources/bin/docker.exe"
+    if not binary.is_file():
+        raise ValueError("Install Docker Desktop as described in INSTALL.md.")
+    prefix = [str(binary), "--host", "npipe:////./pipe/docker_engine"]
+    version = subprocess.run([*prefix, "version", "--format",
+                              "{{.Server.Os}}/{{.Server.Arch}}"],
+                             capture_output=True, text=True, timeout=10)
+    if version.returncode or version.stdout.strip() != "linux/amd64":
+        raise ValueError("Start Docker Desktop in Linux/amd64 mode; see INSTALL.md.")
+    inspect = subprocess.run([*prefix, "image", "inspect", IMAGE],
+                             capture_output=True, timeout=10)
+    if inspect.returncode:
+        if not pull:
+            raise ValueError("Pinned Docker image unavailable. Run setup with --pull-image or see INSTALL.md.")
+        # Never replace a present but incompatible image. The opt-in only downloads the pin.
+        if b"no such image" not in inspect.stderr.lower() and b"no such object" not in inspect.stderr.lower():
+            raise ValueError("Docker image inspection failed; check the engine before pulling.")
+        print("Downloading the pinned Linux/amd64 Python image", flush=True)
+        run(*prefix, "image", "pull", "--platform", "linux/amd64", IMAGE)
+    DockerWorker(())
+    print("Pinned Docker image verified.", flush=True)
+
+
+def report_image(pull):
+    """Convert a failed prerequisite check into actionable terminal output."""
+    try:
+        check_image(pull)
+    except Exception as exc:
+        print(f"Docker check: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def main(argv=None):
+    # Download permission requires the full --pull-image option.
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--pull-image", action="store_true",
+                        help="download the exact pinned Docker image if missing (requires network)")
+    args = parser.parse_args(argv)
+    try:
+        check_host()
+        python = python_setup()
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        print(f"Setup stopped: {exc}", file=sys.stderr)
+        return 1
+
+    print("\nPython setup complete.", flush=True)
+    if shutil.which("ollama"):
+        print("Ollama command found. Configure and start Ollama yourself; see INSTALL.md.")
+    else:
+        print("Ollama command not found. Install and configure Ollama using INSTALL.md.")
+
+    # The existing worker imports installed dependencies, so inspect from the venv.
+    # This only queries Docker metadata, or pulls the exact image if explicitly requested.
+    try:
+        image_status = subprocess.run(
+            [str(python), "-EB", "-c",
+             "import sys; from setup_project import report_image; "
+             "sys.exit(report_image(sys.argv[1] == 'true'))", str(args.pull_image).lower()],
+            cwd=ROOT,
+        ).returncode
+    except OSError as exc:
+        print(f"Docker check: {exc}", file=sys.stderr)
+        image_status = 1
+    if image_status:
+        print("Docker image not verified. Finish Docker setup in INSTALL.md before benchmarking.")
+    print("\nActivate your environment in the terminal:")
+    print(r"  PowerShell: .\.venv\Scripts\Activate.ps1")
+    print("  Git Bash:   source .venv/Scripts/activate")
+    print("Then run:    mojoski-ai --help")
+    print("No models, containers or benchmarks were run.")
+    # Python-only setup can succeed before Docker is installed. Explicit image
+    # acquisition is an additional requested action, and its failure is an error.
+    return int(args.pull_image and image_status != 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

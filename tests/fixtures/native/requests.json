@@ -1,0 +1,25 @@
+[
+  {
+    "model":"mock-a","stream":false,"think":true,"shift":false,"truncate":false,"keep_alive":"10m",
+    "options":{"num_ctx":65536,"num_predict":32768,"seed":1012454620},
+    "messages":[{"role":"system","content":"Use lookup."},{"role":"user","content":"Check café."}],
+    "tools":[{"type":"function","function":{"name":"lookup","description":"Read a label","parameters":{
+      "type":"object","required":["filter"],"additionalProperties":false,"properties":{
+        "filter":{"type":"object","required":["id"],"additionalProperties":false,"properties":{
+          "id":{"type":"integer","enum":[1,2]},"tag":{"type":["string","null"]}}}}}}}]
+  },
+  {
+    "model":"mock-a","stream":false,"think":true,"shift":false,"truncate":false,"keep_alive":"10m",
+    "options":{"num_ctx":65536,"num_predict":32768,"seed":300533417},
+    "messages":[{"role":"system","content":"Use lookup."},{"role":"user","content":"Check café."},
+      {"role":"assistant","thinking":"Compare both.","content":"Checking.","tool_calls":[
+        {"id":"x","function":{"index":0,"name":"lookup","arguments":{"filter":{"id":2,"tag":null}}}},
+        {"id":"y","function":{"index":1,"name":"lookup","arguments":{"filter":{"id":1}}}}]},
+      {"role":"tool","tool_name":"lookup","content":"two"},
+      {"role":"tool","tool_name":"lookup","content":"one"}],
+    "tools":[{"type":"function","function":{"name":"lookup","description":"Read a label","parameters":{
+      "type":"object","required":["filter"],"additionalProperties":false,"properties":{
+        "filter":{"type":"object","required":["id"],"additionalProperties":false,"properties":{
+          "id":{"type":"integer","enum":[1,2]},"tag":{"type":["string","null"]}}}}}}}]
+  }
+]

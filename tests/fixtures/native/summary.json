@@ -1,0 +1,1 @@
+{"model":"mock-a","stream":false,"think":true,"shift":false,"truncate":false,"keep_alive":"10m","options":{"num_ctx":65536,"num_predict":32768,"seed":300533417},"messages":[{"role":"user","content":"Summarize."}]}

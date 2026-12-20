@@ -1,0 +1,13 @@
+# Run manifests hash checkout bytes. Pin line endings across platforms.
+/harness/*.py text eol=lf
+/harness/retrieval.json text eol=lf
+/tools/*.py text eol=lf
+/exercises/*.py text eol=lf
+/fixtures/*.py text eol=lf
+/evaluators/*.py text eol=lf
+/harness/inference.py text eol=crlf
+/requirements.lock.txt text eol=crlf
+
+# Keep the Git Bash setup script executable with Unix line endings.
+/setup.sh text eol=lf
+/setup_project.py text eol=lf

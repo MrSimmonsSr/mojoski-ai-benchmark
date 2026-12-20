@@ -1,0 +1,79 @@
+"""Pin the local service process and reconcile fresh Ollama log evidence."""
+import ctypes as c
+import os
+from pathlib import Path
+import re
+
+from .inference import Failure
+
+
+def require(ok, detail):
+    if not ok:
+        raise Failure("telemetry", detail)
+
+
+def image(pid):
+    """Pin a Windows process lifetime and its actual executable path."""
+    kernel = c.WinDLL("kernel32.dll")
+    kernel.OpenProcess.restype = c.c_void_p
+    handle = c.c_void_p(kernel.OpenProcess(0x1000, 0, pid))
+    require(handle, "cannot identify process")
+    try:
+        path = c.create_unicode_buffer(2048)
+        size = c.c_uint32(len(path))
+        times = [c.c_uint64() for _ in range(4)]
+        require(kernel.QueryFullProcessImageNameW(handle, 0, path, c.byref(size))
+                and kernel.GetProcessTimes(handle, *(c.byref(t) for t in times)), "process identity")
+        return Path(path.value), times[0].value
+    finally:
+        kernel.CloseHandle(handle)
+
+
+class ServiceLog:
+    """Read the configured cache policy and fresh access log without GPU initialization."""
+
+    def __init__(self):
+        self.log = Path(os.environ["LOCALAPPDATA"]) / "Ollama" / "server.log"
+        with self.log.open("rb") as stream:
+            configs = [line for line in stream if b"server config" in line]
+            self.offset = stream.tell()
+        require(configs and b"OLLAMA_KV_CACHE_TYPE:q8_0 " in configs[-1], "server cache setting unavailable")
+
+    def read(self):
+        """Only fresh operational log lines can substantiate this transaction."""
+        with self.log.open("rb") as stream:
+            require(stream.seek(0, 2) >= self.offset, "service log rotated")
+            stream.seek(self.offset)
+            raw = stream.read(8 * 1024**2 + 1)
+            require(len(raw) <= 8 * 1024**2, "unexpected service log growth")
+            self.offset += len(raw)
+        return raw.decode("utf8", "replace")
+
+
+def component(text):
+    """Capture cache types and placement in the log section for one model."""
+    return dict(
+        layers=[(int(a), int(b)) for a, b in re.findall(r"offloaded (\d+)/(\d+) layers to GPU", text)],
+        caches=re.findall(r"K \((\w+)\):[^\n]*?V \((\w+)\):", text),
+        buffers=re.findall(r"(\S+) KV buffer size\s*=", text),
+        shared_layers=re.findall(r"llama_kv_cache: layer\s+(\d+): sharing with layer (\d+)", text),
+        host_buffers=re.findall(r"CUDA_Host model buffer size\s*=\s*([\d.]+) MiB", text),
+    )
+
+
+def log_facts(text, model, context):
+    """Separate draft evidence using the explicit loader marker, never the observed dtype."""
+    commands = [line for line in text.splitlines() if 'msg="starting llama-server"' in line]
+    marker = "common_speculative_init_result: loading draft model"
+    primary, separator, draft = text.partition(marker)
+    return dict(
+        starts=len(commands),
+        matched=len(commands) == 1
+        and bool(re.search(r' --model (?:(?!--).)*?sha256-' + re.escape(model) + r'(?=[" ])', commands[0]))
+        and all(token in commands[0] for token in ("--offline ", "--host 127.0.0.1 ",
+                f"-c {context} ", "-np 1 ", "--cache-type-k q8_0", "--cache-type-v q8_0")),
+        slots=[int(n) for n in re.findall(r"new slot, n_ctx = (\d+)", text)],
+        primary=component(primary), draft=component(draft) if separator else None,
+        draft_starts=text.count(marker),
+        draft_requested=any("--spec-draft-model " in cmd for cmd in commands),
+    )
