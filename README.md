@@ -1,5 +1,7 @@
 # Mojoski AI Benchmark
 
+![Mojo, my original cartoon dog wagging his tail](documents/user/images/wagtail.gif)
+
 ## What is this project and why was it created?
 
 I started this project because I wanted to answer a fairly simple question: **which AI model can I run on my own computer that would make the best coding assistant?** There are plenty of model benchmarks out there, but I was more interested in seeing what a model could actually accomplish when given some of the same tools and problems it would encounter in a real development environment. I also wanted to learn more about open-source and open-weight models for my own understanding.
@@ -150,6 +152,10 @@ On December 14, 2026, [Open Source AI Defense (OSAI Defense)](https://osaidefens
 
 If you're interested in these issues as well, I'd encourage you to take a look at [their website](https://osaidefense.org/). It tracks proposed AI legislation at the federal and state levels, explains it in plain English, and provides ways to get involved. I'd love to see more people discover what they can do with models running on their own computers. The large AI companies are stoking fear, in my opinion, in order to leverage public opinion to influence the US government to restrict use of open models in a variety of ways, and create onerous regulations to stifle their own competition from smaller organizations. I believe this will harm America greatly, and I want to help people understand why we need the freedom to create, share and run AI models. That doesn't mean every model must be available free of charge. Making it easier to evaluate those models for yourself is one small way I hope this project will contribute to that effort. Some of my architectural documents in this repo aim to lift the veil of mystery on how some of these tools actually work. They are not black magic. They are just mathematics and plain old, everyday code.
 
+## Why Mojoski?
+
+Back in 1996, I had a dog named Mojo. His name inspired the moniker I started using on the internet, and Mojoski has stuck with me ever since. The little dog at the top of this page is my original artwork from mojoski.com. I remember how excited I was when I learned about animated GIFs. Before that, we were using little CGI scripts to feed the browser one frame at a time from separate image files. I thought it was about time to bring Mojo back!
+
 ## License
 
-Mojoski AI Benchmark is licensed under the [Apache License, Version 2.0](LICENSE). See [NOTICE](NOTICE) for attribution of the Strands-derived material included in the project. Review archives also include these two files with the benchmark source and reviewer instructions. Model weights, Docker Desktop and separately installed dependencies have their own licenses and terms. See the [contribution guide](CONTRIBUTING.md) for information about contributing material.
+Mojoski AI Benchmark is licensed under the [Apache License, Version 2.0](LICENSE). The original Mojo mascot artwork is an exception; see its [separate artwork notice](documents/user/images/wagtail.LICENSE.txt). See [NOTICE](NOTICE) for attribution of the Strands-derived material included in the project. Review archives also include these two files with the benchmark source and reviewer instructions. Model weights, Docker Desktop and separately installed dependencies have their own licenses and terms. See the [contribution guide](CONTRIBUTING.md) for information about contributing material.
