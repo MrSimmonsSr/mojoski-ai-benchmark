@@ -1,6 +1,4 @@
-# Mojoski AI Benchmark
-
-![Mojo, my original cartoon dog wagging his tail](documents/user/images/wagtail.gif)
+# <img src="documents/user/images/wagtail.gif" alt="Mojo, my original cartoon dog wagging his tail" width="97" height="90" align="middle"> Mojoski AI Benchmark
 
 ## What is this project and why was it created?
 
