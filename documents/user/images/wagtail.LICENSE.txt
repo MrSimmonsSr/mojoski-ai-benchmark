@@ -1,0 +1,7 @@
+Mojo mascot artwork (wagtail.gif)
+Copyright © Del Simmons. All rights reserved except as expressly permitted below.
+
+The artwork is not licensed under the Apache License, Version 2.0.
+Permission is granted to reproduce and display the unmodified artwork as part
+of the Mojoski AI Benchmark documentation, including in copies and forks of
+this repository. Other reuse requires the copyright owner's permission.
