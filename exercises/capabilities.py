@@ -4,8 +4,8 @@ from copy import deepcopy
 
 from exercises.workflow import task
 from harness.inference import Failure
-from tools.category_a import CONTACT_READ, PATCH
-from tools.category_b import PLACE, STATUS
+from tools.schemas_and_contacts import CONTACT_READ, PATCH
+from tools.responses_and_orders import PLACE, STATUS
 from tools.coding import LIST, READ
 
 

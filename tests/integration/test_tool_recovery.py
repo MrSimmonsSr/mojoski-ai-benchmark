@@ -5,8 +5,8 @@ import pytest
 
 from harness.coding_isolation import JobLimit
 from tests.coding_worker import worker
-from tests.reference_agents import category_b, coding, operations
-from tests.reference_agents.category_a import Script, call
+from tests.reference_agents import capabilities, coding, operations
+from tests.reference_agents.scripted import Script, call
 from tests.reference_agents.workflow import Program
 from tests.workflow_checks import check
 
@@ -28,7 +28,7 @@ pytestmark = pytest.mark.usefixtures("private_journals")
     ("CAP-03", call("place_order", sku="WD", quantity=6.0, reference="WEST-7", key="one"), "invalid_arguments"),
 ])
 def test_correct_after_rejection(run_async, code, proposal, reason):
-    agent = {"FLOW": operations, "CAP": category_b, "CODE": coding}[code.split("-")[0]]
+    agent = {"FLOW": operations, "CAP": capabilities, "CODE": coding}[code.split("-")[0]]
 
     def recover():
         denial, = yield [proposal]
@@ -114,7 +114,7 @@ def test_contained_public_limit_can_be_corrected(run_async, limit):
 def test_tampered_denial_cannot_authorize_continuation(run_async, fault):
     from strands.hooks import AfterToolCallEvent
     from strands.types.exceptions import EventLoopException
-    from fixtures.a08 import disposable, snapshot
+    from fixtures.flow_01 import disposable, snapshot
     from harness.inference import Failure
     from tests.native_probe import file_session
 

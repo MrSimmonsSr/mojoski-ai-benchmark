@@ -2,7 +2,7 @@
 import os
 from tempfile import NamedTemporaryFile
 
-from tools.category_a import capability, field
+from tools.schemas_and_contacts import capability, field
 from tools.registry import Tool
 
 

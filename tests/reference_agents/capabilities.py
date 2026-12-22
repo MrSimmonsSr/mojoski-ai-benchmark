@@ -1,5 +1,5 @@
 """Short capability references consume the recorded result, including post-commit uncertainty."""
-from tests.reference_agents.category_a import call
+from tests.reference_agents.scripted import call
 
 
 def reference(code, alternative=False):

@@ -20,10 +20,10 @@ DOCS = ("user/results_review_prompt.md", "user/exercise_catalog.md", "user/scori
 # Local provenance hashes every module in the source directories. Only the
 # benchmark's own files may leave in a review ZIP, even in a working checkout.
 REVIEW_MODULES = {
-    "evaluators": "a08 category_b coding cognitive common operations workflow",
-    "exercises": "catalog category_a category_b coding contracts direct operations workflow",
-    "fixtures": "a08 coding operations",
-    "tools": "category_a category_b coding dispatcher filesystem operations registry validation",
+    "evaluators": "capabilities coding cognitive common flow_01 operations workflow",
+    "exercises": "capabilities catalog coding contracts direct flow_01 operations workflow",
+    "fixtures": "coding flow_01 operations",
+    "tools": "coding dispatcher filesystem operations registry responses_and_orders schemas_and_contacts validation",
     "harness": ("agentic artifacts audit benchmark coding_isolation development direct docker_worker effects "
                 "inference lifecycle live_transport models offline ollama_adapter permissions "
                 "replay reporting results review runner runner_observer strands_workflow "
@@ -45,6 +45,15 @@ def archive(files):
 def artifacts(plan):
     """Direct-only schedules record the same source identities at the top level."""
     return plan["models"][0]["artifacts"] if plan["models"] else plan["artifacts"]
+
+
+def require_current_layout(plan):
+    """Reject incompatible handoffs before changing saved files, even on optional export."""
+    # The methodology version can span different source layouts. Additional
+    # working files may be fingerprinted but must still be excluded on export.
+    require(REVIEW_FILES.issubset(artifacts(plan)),
+            "Incompatible review source layout. Use the original software release for this "
+            "run to regenerate its review package or update judgments.")
 
 
 def snapshot(path, plan):
@@ -159,11 +168,12 @@ def direct_projection(rows):
 
 def export(path, view):
     """Publish all selected suites, preserving the run's original contract snapshot."""
+    plan, state = view["plan"], view["state"]
+    require_current_layout(plan)
     # Retire only the current publication path on refusal. After a review,
     # the original ZIP and its digest index are historical, not stale results.
     target = export_path(path)
     target.unlink(missing_ok=True)
-    plan, state = view["plan"], view["state"]
     require(state["status"] != "running", "wait until execution stops before exporting")
     require(view["evidence"] or any(row["seal"] for row in view["direct"]),
             "no verified trials available for review")
@@ -288,6 +298,7 @@ def imported(path, view, filename):
 
 def decide(path, view, args):
     """Validate the entire decision batch, record separate judgments, then refresh derived reports."""
+    require_current_layout(view["plan"])
     decisions = []
     attachments = {}
     if args.command == "review":

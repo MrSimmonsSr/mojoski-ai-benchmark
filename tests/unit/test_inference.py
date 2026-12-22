@@ -41,8 +41,8 @@ def test_seed_vectors(native):
                 assert json.loads(permit.body)["options"]["seed"] == int(seed)
 
 
-@pytest.mark.parametrize("args", [(True, "FLOW-01", 0), (-1, "FLOW-01", 0), (42, "a08", 0),
-                                  (42, "FLOW-01", -1), (42, "FLOW-01", 1.0), (42, "A13", 0)])
+@pytest.mark.parametrize("args", [(True, "FLOW-01", 0), (-1, "FLOW-01", 0), (42, "flow-01", 0),
+                                  (42, "FLOW-01", -1), (42, "FLOW-01", 1.0), (42, "FLOW-00", 0)])
 def test_noncanonical_seed(args):
     with pytest.raises(ValueError):
         seed_for(*args)

@@ -9,14 +9,14 @@ from strands.hooks import (AfterToolCallEvent, BeforeModelCallEvent, BeforeToolC
 from strands.tools.executors import SequentialToolExecutor
 from strands.types.exceptions import EventLoopException
 
-from exercises.category_a import FILE_TASK
-from fixtures.a08 import disposable, snapshot
+from exercises.flow_01 import FILE_TASK
+from fixtures.flow_01 import disposable, snapshot
 from harness.inference import Checkpoint, Failure
 from tests.native_probe import AdapterRun
 from tests.native_probe import initial
 from harness.ollama_adapter import NativeModel
 from harness.permissions import FilePolicy
-from tests.reference_agents.a08 import Script, edit
+from tests.reference_agents.flow_01 import Script, edit
 from tools.dispatcher import Dispatcher
 
 

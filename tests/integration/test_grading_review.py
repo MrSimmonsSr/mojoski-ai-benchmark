@@ -2,7 +2,7 @@
 import pytest
 
 from harness import reporting, results, workflows
-from tests.reference_agents.category_a import Script, call
+from tests.reference_agents.scripted import Script, call
 from tests.workflow_checks import check
 
 pytestmark = pytest.mark.usefixtures("private_journals")

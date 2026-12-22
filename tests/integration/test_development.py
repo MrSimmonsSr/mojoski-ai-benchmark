@@ -56,6 +56,8 @@ class Service:
 
     """A local HTTP double with independent access log and inventory transitions."""
     def __init__(self):
+        # The simulated server's context is set independently of the request.
+        self.context = 65536
         self.tag = self.current = self.fault = None
         self.lines = ""
         self.releases = []
@@ -72,7 +74,7 @@ class Service:
         assert str(request.url) == "http://127.0.0.1:11434" + path
         self.lines += f'[GIN] mock | 200 | 8ms | 127.0.0.1 | {request.method} "{path}"\n'
         if path == "/api/ps":
-            row = dict(name=self.tag, context_length=65536, digest=self.digests.get(self.tag))
+            row = dict(name=self.tag, context_length=self.context, digest=self.digests.get(self.tag))
             if self.fault == "identity":
                 row["digest"] = "a" * 64
             return httpx.Response(200, json={"models": [row] if self.tag else []})
@@ -86,9 +88,9 @@ class Service:
         if not self.tag:
             self.tag = body["model"]
             self.lines += ('msg="starting llama-server" --model sha256-xyz --host 127.0.0.1 --offline '
-                           '-c 65536 -np 1 --cache-type-k q8_0 --cache-type-v q8_0\n'
+                           f'-c {self.context} -np 1 --cache-type-k q8_0 --cache-type-v q8_0\n'
                            'llama_kv_cache: K (q8_0): 544.00 MiB, V (q8_0): 544.00 MiB\n'
-                           'slot load_model: new slot, n_ctx = 65536\n')
+                           f'slot load_model: new slot, n_ctx = {self.context}\n')
             if self.tag == samples.SPECULATIVE:
                 self.lines = self.lines.replace(" --offline ", f" --spec-draft-model sha256-{samples.DRAFT} --offline ")
                 self.lines += ("common_speculative_init_result: loading draft model\n"
@@ -105,7 +107,7 @@ class Service:
             self.scripts[self.tag, code, self.master] = program(code, alternative=True)
         script = self.scripts[self.tag, code, self.master]
         assert request.extensions["timeout"]["read"] == 600
-        assert body["options"]["num_ctx"] == 65536 and body["options"]["num_predict"] == 32768
+        assert body["options"]["num_ctx"] == self.context and body["options"]["num_predict"] == 32768
         options = body["options"]
         if self.tag == samples.PENALIZED:
             assert options["temperature"] == .2 and options["top_p"] == 1
