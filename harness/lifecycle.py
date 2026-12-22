@@ -9,7 +9,7 @@ import httpx
 from .audit import Journal, digest, verify
 from .inference import Failure, canonical
 from .ollama_adapter import decode
-from .runner_observer import ServiceLog, image, require
+from .runner_observer import ServiceLog, image, mac_listener, require
 
 
 def listener():
@@ -17,6 +17,8 @@ def listener():
     if sys.platform == "linux":
         from .linux_host import listener as linux_listener
         return linux_listener()
+    if sys.platform == "darwin":
+        return mac_listener()
     if sys.platform != "win32":
         raise Failure("isolation", "unsupported listener observation")
     rows = subprocess.check_output(

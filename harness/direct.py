@@ -52,6 +52,7 @@ def gpu():
     elif sys.platform == "win32":
         binary = r"C:\Windows\System32\nvidia-smi.exe"
     else:
+        # Apple unified memory is not a model-exclusive VRAM observation.
         return None, None
     try:
         output = subprocess.check_output(

@@ -10,10 +10,10 @@ The installation guide registers `mojoski-ai` as an editable Python console comm
 
 ## Verify changes
 
-For the proposed native Linux x86_64 port, the guarded launcher uses
+For the proposed native Linux x86_64 and macOS arm64 ports, use
 `./.venv/bin/python3.13 -B tests/run_offline.py -q --tb=short tests` after
-the private environment is installed. Record native Linux results separately
-from WSL and the established Windows regression and live service evidence.
+installing the private environment. Record results for each host separately;
+WSL does not establish native Linux support.
 
 When we change the harness, we want to test our changes without making calls to a real model or executing candidate code. Run the guarded development tests from the project root using either PowerShell or Git Bash on native Windows. Follow the installation guide to build the Windows virtual environment. Don't use WSL's Linux Python for these tests.
 

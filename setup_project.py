@@ -20,13 +20,15 @@ def require_directory(path):
 
 
 def check_host():
-    """Require native x64 CPython 3.13 and regular user privileges."""
+    """Require a supported native CPython 3.13 and regular user privileges."""
     linux = (sys.platform == "linux" and "microsoft" not in platform.release().lower()
              and not os.environ.get("WSL_DISTRO_NAME"))
-    native = (sys.platform == "win32" or linux) and platform.machine().upper() in ("AMD64", "X86_64")
+    native = (((sys.platform == "win32" or linux)
+               and platform.machine().upper() in ("AMD64", "X86_64"))
+              or (sys.platform == "darwin" and platform.machine().lower() == "arm64"))
     if (not native or sys.implementation.name != "cpython"
             or sys.version_info[:2] != (3, 13) or sys.maxsize <= 2**32):
-        raise ValueError("Use native Windows or Linux x64 CPython 3.13; WSL is unsupported. See INSTALL.md.")
+        raise ValueError("Use native Windows/Linux x64 or macOS arm64 CPython 3.13; WSL is unsupported. See INSTALL.md.")
     elevated = (ctypes.windll.shell32.IsUserAnAdmin() if sys.platform == "win32"
                 else os.geteuid() == 0)
     if elevated:
@@ -65,17 +67,21 @@ def python_setup():
         if windows:
             run(sys.executable, "-I", "-m", "venv", venv)
         else:
-            # A regular copied interpreter keeps the no-redirect check
-            # meaningful where Unix venv would otherwise use symlinks.
+            # A regular copied interpreter keeps the existing no-redirect
+            # check meaningful on Unix, where venv otherwise uses symlinks.
             run(sys.executable, "-I", "-m", "venv", "--copies", venv)
     # Verify the interpreter is actually a private environment of the supported version.
-    host_check = ("sys.platform == 'win32'" if windows
-                  else "sys.platform == 'linux' and 'microsoft' not in platform.release().lower()")
+    if windows:
+        host_check = "sys.platform == 'win32' and platform.machine().upper() in ('AMD64','X86_64')"
+    elif sys.platform == "linux":
+        host_check = ("sys.platform == 'linux' and 'microsoft' not in platform.release().lower() "
+                      "and platform.machine().upper() in ('AMD64','X86_64')")
+    else:
+        host_check = "sys.platform == 'darwin' and platform.machine().lower() == 'arm64'"
     run(python, "-I", "-c",
         "import pathlib,sys,platform; "
         f"assert {host_check} and sys.version_info[:2] == (3,13) "
-        "and sys.maxsize > 2**32 and platform.machine().upper() in ('AMD64','X86_64') "
-        "and sys.prefix != sys.base_prefix "
+        "and sys.maxsize > 2**32 and sys.prefix != sys.base_prefix "
         "and pathlib.Path(sys.prefix).resolve() == pathlib.Path('.venv').resolve(), "
         "'Unexpected virtual environment'")
     print("Installing locked Python packages", flush=True)
@@ -102,22 +108,32 @@ def check_image(pull=False):
     if sys.platform == "linux":
         binary = Path("/usr/bin/docker")
         prefix = [str(binary), "--host", f"unix:///run/user/{os.getuid()}/docker.sock"]
+        image_args = ["image", "inspect", IMAGE]
+        expected_server = "linux/amd64"
+    elif sys.platform == "darwin":
+        binary = Path("/Applications/Docker.app/Contents/Resources/bin/docker")
+        socket = Path.home() / ".docker/run/docker.sock"
+        prefix = [str(binary), "--host", "unix://" + str(socket)]
+        image_args = ["image", "inspect", "--platform", "linux/amd64", IMAGE]
+        expected_server = "linux/arm64"
     else:
         local = os.environ.get("LOCALAPPDATA")
         if not local:
             raise ValueError("Use the local Docker Desktop engine.")
         binary = Path(local) / "Programs/DockerDesktop/resources/bin/docker.exe"
         prefix = [str(binary), "--host", "npipe:////./pipe/docker_engine"]
+        image_args = ["image", "inspect", IMAGE]
+        expected_server = "linux/amd64"
     if not binary.is_file():
-        if sys.platform == "win32":
-            raise ValueError("Install Docker Desktop as described in INSTALL.md.")
-        raise ValueError("Install the supported Docker engine as described in INSTALL_LINUX.md.")
+        if sys.platform == "linux":
+            raise ValueError("Install the supported Docker engine as described in INSTALL_LINUX.md.")
+        raise ValueError("Install Docker Desktop as described in INSTALL.md.")
     version = subprocess.run([*prefix, "version", "--format",
                               "{{.Server.Os}}/{{.Server.Arch}}"],
                              capture_output=True, text=True, timeout=10)
-    if version.returncode or version.stdout.strip() != "linux/amd64":
-        raise ValueError("Start the local Linux/amd64 Docker engine; see INSTALL.md.")
-    inspect = subprocess.run([*prefix, "image", "inspect", IMAGE],
+    if version.returncode or version.stdout.strip() != expected_server:
+        raise ValueError("Start the supported local Docker Linux engine; see INSTALL.md.")
+    inspect = subprocess.run([*prefix, *image_args],
                              capture_output=True, timeout=10)
     if inspect.returncode:
         if not pull:
@@ -177,6 +193,8 @@ def main(argv=None):
     print("\nActivate your environment in the terminal:")
     if sys.platform == "linux":
         print("  Bash: source .venv/bin/activate")
+    elif sys.platform == "darwin":
+        print("  Bash/zsh: source .venv/bin/activate")
     else:
         print(r"  PowerShell: .\.venv\Scripts\Activate.ps1")
         print("  Git Bash:   source .venv/Scripts/activate")

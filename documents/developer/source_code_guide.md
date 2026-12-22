@@ -25,6 +25,16 @@ pinned Linux amd64 worker. These host-specific paths preserve the shared
 scheduler, exercise contracts and grading. See [the proposed Linux
 guide](../../INSTALL_LINUX.md) for its validation status.
 
+The macOS branch of `setup.sh` selects native arm64 CPython 3.13 and uses
+`.venv/bin/python3.13`. `setup_project.py` checks the host and private
+environment before installing. `runner_observer.py` supplies the macOS
+process birth time and log path; `lifecycle.py` uses its exact loopback
+listener observation. `docker_worker.py` selects Docker Desktop's local Unix
+socket and requests the pinned Linux amd64 worker under emulation. These
+host-specific paths preserve the shared scheduler, exercise contracts and
+grading. See [the proposed macOS guide](../../INSTALL_MACOS.md) for its
+validation status.
+
 ## Follow a direct workload
 
 The CLI and model resolver are shared across all three suites. The `mojoski-ai` command is registered by [pyproject.toml](../../pyproject.toml) and calls `harness.benchmark:main` directly. [exercises/direct.py](../../exercises/direct.py) defines INF-01–06 and COG-01–20, including workload construction and the uniform cognitive instructions. [benchmark.py](../../harness/benchmark.py) selects the suite, exercise IDs and seeds. [models.py](../../harness/models.py) resolves native settings with a shared precedence for all suites; only the inference generation limit is a controlled workload default. Missing sampling or thinking preferences are omitted from the native request; [development.py](../../harness/development.py) schedules one model at a time and hands direct blocks to [direct.py](../../harness/direct.py).

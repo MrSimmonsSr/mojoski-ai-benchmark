@@ -192,5 +192,39 @@ class LinuxSetupTests(unittest.TestCase):
         worker.DockerWorker.assert_called_once_with(())
 
 
+class MacSetupTests(unittest.TestCase):
+    """Exercise the native arm64 paths without installing packages or starting Docker."""
+
+    def test_private_venv_uses_copied_macos_interpreter(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.object(setup, "ROOT", root), patch.object(
+                setup.sys, "platform", "darwin"
+            ), patch.object(setup, "run") as run:
+                python = setup.python_setup()
+            self.assertEqual(python, root / ".venv/bin/python3.13")
+            self.assertEqual(run.call_args_list[0].args,
+                             (sys.executable, "-I", "-m", "venv", "--copies", root / ".venv"))
+            self.assertIn("sys.platform == 'darwin'", run.call_args_list[1].args[-1])
+            self.assertTrue(all((root / folder).is_dir() for folder in setup.PRIVATE))
+
+    def test_macos_image_inspection_selects_pinned_amd64_variant(self):
+        coding = ModuleType("harness.coding_isolation")
+        coding.IMAGE = "python@sha256:example"
+        worker = ModuleType("harness.docker_worker")
+        worker.DockerWorker = Mock()
+        with patch.dict(sys.modules, {
+            "harness.coding_isolation": coding, "harness.docker_worker": worker,
+        }), patch.object(setup.sys, "platform", "darwin"), patch.object(
+            Path, "is_file", return_value=True
+        ), patch.object(setup.subprocess, "run", side_effect=[
+            Mock(returncode=0, stdout="linux/arm64"), Mock(returncode=0)
+        ]) as call:
+            setup.check_image()
+        self.assertEqual(call.call_args_list[1].args[0][-5:],
+                         ["image", "inspect", "--platform", "linux/amd64", coding.IMAGE])
+        worker.DockerWorker.assert_called_once_with(())
+
+
 if __name__ == "__main__":
     unittest.main()

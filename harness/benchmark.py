@@ -206,8 +206,11 @@ def preflight(codes):
         from .linux_host import native
         if not native() or os.geteuid() == 0 or platform.machine().lower() not in ("x86_64", "amd64"):
             raise ValueError("use a regular native Linux x86_64 account; WSL is not supported")
+    elif sys.platform == "darwin":
+        if os.geteuid() == 0 or platform.machine().lower() != "arm64":
+            raise ValueError("use a regular macOS arm64 account")
     else:
-        raise ValueError("unsupported host; use native Windows x64 or Linux x86_64")
+        raise ValueError("unsupported host; use native Windows x64, Linux x86_64 or macOS arm64")
     development.isolation_check(os.environ)
     if any(c.startswith("CODE") or c in direct.CODE_TASKS for c in codes):
         return development.DockerWorker(())  # inspect the pinned local image, no container
@@ -234,6 +237,16 @@ def runtime(worker):
                     info["cpu"] = line.partition(":")[2].strip() or "unknown"
                     break
         except (OSError, ValueError):
+            pass
+        return info
+    if sys.platform == "darwin":
+        try:
+            size = int(subprocess.check_output(["/usr/sbin/sysctl", "-n", "hw.memsize"],
+                                               text=True, timeout=5).strip())
+            info["ram"] = f"{size / 2**30:g} GiB unified"
+            info["cpu"] = subprocess.check_output(["/usr/sbin/sysctl", "-n", "machdep.cpu.brand_string"],
+                                                   text=True, timeout=5).strip() or "unknown"
+        except (OSError, ValueError, subprocess.SubprocessError):
             pass
         return info
     if sys.platform != "win32":

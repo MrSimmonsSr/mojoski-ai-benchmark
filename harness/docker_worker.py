@@ -132,12 +132,22 @@ class DockerWorker:
                     and engine.get("CgroupVersion") == "2"
                     and engine.get("CgroupDriver") == "systemd",
                     "rootless Docker cgroup policy unavailable")
+            image, = json.loads(self.cli("image", "inspect", IMAGE))
+        elif sys.platform == "darwin":
+            binary = Path("/Applications/Docker.app/Contents/Resources/bin/docker")
+            socket = Path.home() / ".docker" / "run" / "docker.sock"
+            endpoint = socket.lstat()
+            require(binary.is_file() and not binary.is_symlink() and
+                    stat.S_ISSOCK(endpoint.st_mode) and endpoint.st_uid == os.getuid(),
+                    "local Docker Desktop unavailable")
+            self.prefix = [str(binary), "--host", "unix://" + str(socket)]
+            image, = json.loads(self.cli("image", "inspect", "--platform", "linux/amd64", IMAGE))
         else:
             require(sys.platform == "win32", "unsupported Docker host")
             binary = Path(os.environ["LOCALAPPDATA"]) / "Programs/DockerDesktop/resources/bin/docker.exe"
             self.prefix = [str(binary), "--host", "npipe:////./pipe/docker_engine"]
             require(binary.is_file(), "local engine unavailable")
-        image, = json.loads(self.cli("image", "inspect", IMAGE))
+            image, = json.loads(self.cli("image", "inspect", IMAGE))
         config = image["Config"]
         require(image["Id"] == IMAGE.split("@")[1] and image["Os"] == "linux"
                 and image["Architecture"] == "amd64" and not config.get("Volumes")
@@ -192,6 +202,10 @@ class DockerWorker:
                   "--security-opt=no-new-privileges", "--user", job.user, "--log-driver=none",
                   "--pids-limit", str(job.pids), "--cpus", str(job.cpu), "--memory", f"{job.memory_mb}m",
                   "--memory-swap", f"{job.memory_mb}m", "--label", "agentic.job=" + key]
+        if sys.platform == "darwin":
+            # The pinned worker is Linux amd64. Docker Desktop performs the
+            # emulation on Apple Silicon; the image and inspect checks remain exact.
+            common.extend(("--platform", "linux/amd64"))
         state = self.active[key] = Owned(job)
         try:
             # This first container never starts. Docker cp extracts our generated tar.

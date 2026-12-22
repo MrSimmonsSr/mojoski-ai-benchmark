@@ -1,6 +1,7 @@
 # Install Mojoski AI Benchmark
 
-For the proposed native Linux x86_64 port, see [INSTALL_LINUX.md](INSTALL_LINUX.md).
+For the proposed native ports, see [Linux x86_64](INSTALL_LINUX.md) or
+[macOS arm64](INSTALL_MACOS.md). Both await live validation.
 
 If you've never run an AI model on your own computer, there are a few things to set up before you can use the benchmark. Fortunately, you only have to do that once. After that, testing a new model is just a command or two.
 

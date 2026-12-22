@@ -38,9 +38,9 @@ What I find particularly interesting is the distinction between what the model d
 
 ## Quick start
 
-The proposed native Linux x86_64 port has a separate
-[installation and verification guide](INSTALL_LINUX.md). Its live service and
-Docker path still require validation before it becomes a supported release.
+The proposed native [Linux x86_64](INSTALL_LINUX.md) and
+[macOS arm64](INSTALL_MACOS.md) ports have separate installation guides. Their
+live service and Docker paths still require validation before support is released.
 
 Upgrading from v0.1.0? Read the [v0.2.0 release notes](documents/developer/release_notes_0.2.0.md) before updating, especially if you need to regenerate a review package.
 

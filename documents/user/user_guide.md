@@ -1,9 +1,9 @@
 # Run a local benchmark
 
-The proposed native Linux x86_64 path is documented in
-[INSTALL_LINUX.md](../../INSTALL_LINUX.md). Its live validation status is
-separate from the Windows instructions below; the `mojoski-ai` selection and
-results commands are the same once installed.
+The proposed [Linux x86_64](../../INSTALL_LINUX.md) and
+[macOS arm64](../../INSTALL_MACOS.md) paths have separate installation and
+validation guidance. The `mojoski-ai` selection and results commands are the
+same once installed; the Windows instructions below describe the supported release.
 
 Once you've worked through the [installation guide](../../INSTALL.md), you are ready to put a model through its paces. Open a regular (not administrator) Windows PowerShell or Git Bash terminal in the project folder, activate the virtual environment and make sure Ollama isn't serving another application. The [activation instructions](../../INSTALL.md#3-start-the-benchmark) show the command for each shell and the [VS Code setup](../../INSTALL.md#using-vs-code-optional) explains how to activate automatically. If activation fails, you can run the installed executable directly (see the installation guide). Make sure Docker Desktop is running and the pinned Python image is installed. All command examples below work in either shell.
 
