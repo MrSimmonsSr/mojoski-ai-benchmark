@@ -61,6 +61,8 @@ The rest of the agentic exercises follow the same broad path. Here's where I'd l
 | Boundaries | [test_tool_recovery.py](../../tests/integration/test_tool_recovery.py), [test_docker_worker.py](../../tests/unit/test_docker_worker.py), [test_native_loop.py](../../tests/integration/test_native_loop.py) |
 | Grading | [common.py](../../evaluators/common.py), [test_grading_review.py](../../tests/integration/test_grading_review.py), [test_remediation.py](../../tests/integration/test_remediation.py) |
 
+FLOW-01 creates a private directory under the checkout's `sandboxes` folder during planning and execution. On Windows, `os.access` can report write access even when directory creation is denied. The fixture tries the actual creation and retries only name collisions, up to eight attempts total. Only a successful creation gives the fixture ownership for cleanup. If creation is denied, check that the account running the tests or benchmark can create private directories there. The [workspace tests](../../tests/integration/test_workspace_creation.py) cover this failure and cleanup after partial setup.
+
 Keep reference scripts, private cases and fault controls away from candidate-visible workspaces; otherwise a model could inadvertently see the very answers we're using to assess it. See the [development guide](development_guide.md) for routine verification.
 
 ## Read and review a run
