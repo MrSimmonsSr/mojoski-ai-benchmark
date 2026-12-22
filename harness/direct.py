@@ -1,6 +1,7 @@
 """Cold inference samples and independent cognitive conversations over native Ollama."""
 import asyncio
 import subprocess
+import sys
 from time import monotonic_ns
 
 import httpx
@@ -46,6 +47,9 @@ def blocks(selection):
 
 def gpu():
     """Optional before/loaded device memory snapshots."""
+    if sys.platform != "win32":
+        # Apple unified memory is not a model-exclusive VRAM observation.
+        return None, None
     try:
         output = subprocess.check_output(
             [r"C:\Windows\System32\nvidia-smi.exe", "--query-gpu=memory.used,memory.total",

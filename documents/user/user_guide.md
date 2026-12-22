@@ -1,5 +1,10 @@
 # Run a local benchmark
 
+The proposed native macOS arm64 path is documented in
+[INSTALL_MACOS.md](../../INSTALL_MACOS.md). Its live validation status is
+separate from the Windows instructions below; the `mojoski-ai` selection and
+results commands are the same once installed.
+
 Once you've worked through the [installation guide](../../INSTALL.md), you are ready to put a model through its paces. Open a regular (not administrator) Windows PowerShell or Git Bash terminal in the project folder, activate the virtual environment and make sure Ollama isn't serving another application. The [activation instructions](../../INSTALL.md#3-start-the-benchmark) show the command for each shell and the [VS Code setup](../../INSTALL.md#using-vs-code-optional) explains how to activate automatically. If activation fails, you can run the installed executable directly (see the installation guide). Make sure Docker Desktop is running and the pinned Python image is installed. All command examples below work in either shell.
 
 If you'd like to understand what the benchmark does before running it, take a look at the [architecture and benchmark workflows](architecture_overview.md).

@@ -2,17 +2,22 @@
 import asyncio
 import re
 import subprocess
+import sys
 
 import httpx
 
 from .audit import Journal, digest, verify
 from .inference import Failure, canonical
 from .ollama_adapter import decode
-from .runner_observer import ServiceLog, image, require
+from .runner_observer import ServiceLog, image, mac_listener, require
 
 
 def listener():
     """Pin the local API listener and its process identity at request boundaries."""
+    if sys.platform == "darwin":
+        return mac_listener()
+    if sys.platform != "win32":
+        raise Failure("isolation", "unsupported listener observation")
     rows = subprocess.check_output(
         [r"C:\Windows\System32\netstat.exe", "-ano"], timeout=5, text=True).splitlines()
     tcp = [r for r in map(str.split, rows) if r and r[0] == "TCP"]
