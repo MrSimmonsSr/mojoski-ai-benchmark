@@ -24,6 +24,7 @@ def row(address="0100007F", inode="777"):
             f"00:00000000 00000000 1000 0 {inode} 1\n")
 
 
+@unittest.skipUnless(hasattr(os, "getuid"), "requires POSIX procfs simulation")
 class LinuxObservationTests(unittest.TestCase):
     def test_wsl_is_a_separate_topology(self):
         with patch.object(linux_host.platform, "release", return_value="6.6.0-microsoft-wsl"):
