@@ -1,6 +1,6 @@
 """Local service tools. All state changes require a separate policy decision."""
-from tools.category_a import capability, field, integer, schema
-from tools.category_b import error, identifier, ok
+from tools.schemas_and_contacts import capability, field, integer, schema
+from tools.responses_and_orders import error, identifier, ok
 from tools.coding import LIST, READ, SEARCH
 
 

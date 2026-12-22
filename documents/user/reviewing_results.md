@@ -6,6 +6,10 @@ Once a test run finishes, you already have a set of readable results on your com
 
 This guide assumes you've completed the [installation](../../INSTALL.md), activated the Python environment in a PowerShell or Git Bash terminal, and run at least one benchmark. The commands below work in either shell. You won't need to run inference again to review a saved run.
 
+## Reviewing runs from another release
+
+If you need to regenerate a v0.1.0 review package, record a review or import judgments for that run, use the [original v0.1.0 release](https://github.com/MrSimmonsSr/mojoski-ai-benchmark/tree/v0.1.0). Keep the complete run folder and its private journals together with the original installation. You can still inspect saved reports and use `status` with v0.2.0. If the recorded source layout is incompatible, v0.2.0 stops before replacing files or recording judgments. Leave the original files and hashes intact.
+
 ## Here's how I usually do it
 
 I like having all three suites summarized in a report so I can compare the models without digging through hundreds of individual results. I could do all of that myself, but with several models to compare it would take quite a while. This is a great use for a capable AI assistant working independently of the models we tested.

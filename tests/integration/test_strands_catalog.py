@@ -6,7 +6,7 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-from fixtures.a08 import disposable
+from fixtures.flow_01 import disposable
 from harness import audit, workflows
 from harness.inference import Failure
 from harness.ollama_adapter import NativeModel
@@ -14,7 +14,7 @@ from harness.strands_workflow import WorkflowRun
 from tests.coding_worker import worker
 from tests.native_probe import drain, file_session, prepared, reply, stream, summarize
 from tests.reference_agents import coding
-from tests.reference_agents.category_a import Script, call
+from tests.reference_agents.scripted import Script, call
 from tests.strands_scenarios import Service, replies
 from tests.strands_trial import REJECTION
 

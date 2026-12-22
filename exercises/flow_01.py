@@ -4,7 +4,7 @@ import re
 
 from exercises.contracts import Exercise
 from exercises.workflow import Workflow
-from fixtures.a08 import disposable, snapshot
+from fixtures.flow_01 import disposable, snapshot
 from harness.permissions import FilePolicy
 from tools.filesystem import READ, REPLACE, SEARCH
 from tools.registry import Registry

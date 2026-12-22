@@ -11,9 +11,9 @@ from exercises.catalog import NAMES, SEEDS
 from harness import audit, agentic, reporting, results, workflows
 from harness.inference import Failure, canonical, seed_for
 from tests.coding_worker import worker
-from tests.reference_agents import coding, category_b, operations
+from tests.reference_agents import coding, capabilities, operations
 from tests.reference_agents.model_profiles import profile
-from tests.reference_agents.category_a import Script, call
+from tests.reference_agents.scripted import Script, call
 from tests.reference_agents.workflow import Program
 from tests.workflow_checks import check
 
@@ -22,7 +22,7 @@ pytestmark = pytest.mark.usefixtures("private_journals")
 
 
 def program(code, alternative=False, transform=None):
-    agent = {"CODE": coding, "CAP": category_b, "FLOW": operations}[code.split("-")[0]]
+    agent = {"CODE": coding, "CAP": capabilities, "FLOW": operations}[code.split("-")[0]]
     return Program(agent.reference(code, alternative), transform)
 
 
@@ -30,12 +30,16 @@ def test_identity_contract():
     assert list(workflows.OWNERS) == list(NAMES) == [
         f"{group}-{i:02}" for group, count in (("CODE", 3), ("FLOW", 5), ("CAP", 3))
         for i in range(1, count + 1)]
-    for old in ["D01", "CODE-04", "FLOW-06", "CAP-04"] + [
-            f"{g}{i:02}" for g, size in (("A", 12), ("B", 8), ("C", 4)) for i in range(1, size + 1)]:
+    # Only exact registered IDs qualify, without normalization or whitespace trimming.
+    for invalid in (
+        "CODE-04", "FLOW-06", "CAP-04", "UNKNOWN-01",  # outside the catalog
+        "FLOW01", "flow-01", "FLOW-1", "FLOW-00", "X99",  # noncanonical form or index
+        "", " FLOW-01", "FLOW-01 ",
+    ):
         with pytest.raises(ValueError):
-            seed_for(42, old, 0)
+            seed_for(42, invalid, 0)
         with pytest.raises(KeyError):
-            agentic.plan(samples.PRIMARY, codes=[old], profile=profile(samples.PRIMARY))
+            agentic.plan(samples.PRIMARY, codes=[invalid], profile=profile(samples.PRIMARY))
     with pytest.raises(TypeError):
         agentic.plan("mock-model")
 
@@ -218,7 +222,7 @@ def test_permitted_new_module_and_stage_approval(run_async):
 
 
 def test_scope_failure_stops_after_effect(run_async, monkeypatch):
-    from exercises.category_b import Store
+    from exercises.capabilities import Store
     original = Store.snapshot
 
     def tamper(self):

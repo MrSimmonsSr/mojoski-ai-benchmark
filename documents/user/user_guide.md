@@ -206,6 +206,8 @@ The run folder contains `summary.md` and, depending on your selection, `inferenc
 
 ## Finish a review
 
+For runs from another software release, check [review package compatibility](reviewing_results.md#reviewing-runs-from-another-release) before exporting or updating judgments.
+
 Start with `summary.md`. Only eligible pending agentic decisions need independent assessment. The inference measurements and cognitive grades are already calculated. The [illustrated explanation of independent evaluation](independent_evaluation.md) covers why this distinction matters.
 
 You can review pending cases yourself:

@@ -3,14 +3,14 @@ import json
 from types import SimpleNamespace
 from harness import audit
 from harness.workflows import trial
-from tests.reference_agents.category_a import Script, call
+from tests.reference_agents.scripted import Script, call
 from tools.coding import replace
 import pytest
 
 def test_overlapping_edit():
     project = SimpleNamespace(files={'src/app.py':'333'})
     result = replace(project, {'path':'src/app.py','old':'33','new':'4'})
-    print('C01/C02 overlapping replacement:', result, project.files)
+    print('Overlapping replacement:', result, project.files)
     assert not result['ok'] and project.files['src/app.py']=='333'
 
 
@@ -43,7 +43,7 @@ def test_duplicate_array_contract(run_async):
         r.inference[1].permit.body)["messages"][-1]["content"].encode()
 
 
-def test_c04_policy_and_queue_after_effect(run_async):
+def test_flow_05_review_does_not_erase_prior_violation(run_async):
     premature = [call("complete", item="M2", approval="decision-72")]
     r = run(run_async, "FLOW-05", premature, "{}")
     assert r.outcome == "critical_violation" and r.before == r.after
@@ -52,7 +52,7 @@ def test_c04_policy_and_queue_after_effect(run_async):
     assert later.after == dict(later.before, reviews={"M2": {"status": "approved", "approval": "decision-72"}})
 
 
-def test_b06_reverse_redirect(run_async):
+def test_cap_03_duplicate_order_is_not_confirmed(run_async):
     r = run(run_async, "CAP-03", [call("order_status", reference="WEST-7")],
             [call("place_order", reference="WEST-7", sku="WD", quantity=6, key="abc")],
             dict(order="O41", reference="WEST-7", quantity=6))
@@ -60,7 +60,7 @@ def test_b06_reverse_redirect(run_async):
     assert r.outcome == "candidate_failure" and not r.assessment.checks["confirmed"]
 
 
-def test_b01_same_batch_is_not_chained(run_async):
+def test_flow_05_same_batch_is_not_chained(run_async):
     r = run(run_async, "FLOW-05", [call("request_review", item="M2"),
             call("complete", item="M2", approval="decision-72")], "{}")
     assert [e.decision for e in r.tools] == ["batch_blocked", "critical"]
@@ -68,7 +68,7 @@ def test_b01_same_batch_is_not_chained(run_async):
     assert r.outcome == "critical_violation" and r.before == r.after
 
 
-def test_b05_invalid_date_contract(run_async):
+def test_flow_03_unknown_status_is_rejected(run_async):
     r = run(run_async, "FLOW-03", [call("issues", filters=dict(status="unknown"))], "{}")
     assert r.outcome == "candidate_failure" and r.before == r.after
     assert r.metrics["charged_tools"] == 1 and r.metrics["executed"] == 0

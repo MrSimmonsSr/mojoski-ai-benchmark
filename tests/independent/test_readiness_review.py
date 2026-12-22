@@ -5,13 +5,13 @@ import json
 import httpx
 import pytest
 
-from evaluators.a08 import evaluate
-from exercises.category_a import Workspace
-from fixtures.a08 import disposable, snapshot
+from evaluators.flow_01 import evaluate
+from exercises.flow_01 import Workspace
+from fixtures.flow_01 import disposable, snapshot
 from harness import audit, development, workflows
 from harness.inference import Failure
 from tests.integration.test_development import rehearsal, selection_for
-from tests.reference_agents.a08 import Script, edit
+from tests.reference_agents.flow_01 import Script, edit
 from tests.reference_agents.model_profiles import PRIMARY
 
 

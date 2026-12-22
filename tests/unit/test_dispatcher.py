@@ -3,11 +3,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from exercises.category_a import FILE_TASK
-from fixtures.a08 import disposable, snapshot
+from exercises.flow_01 import FILE_TASK
+from fixtures.flow_01 import disposable, snapshot
 from harness.inference import Checkpoint, Failure, Run
 from harness.permissions import FilePolicy
-from tests.reference_agents.a08 import edit
+from tests.reference_agents.flow_01 import edit
 from tools.dispatcher import Dispatcher
 from tools.filesystem import REPLACE
 from tools.registry import Registry

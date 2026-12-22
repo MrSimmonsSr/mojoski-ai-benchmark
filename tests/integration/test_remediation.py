@@ -13,7 +13,7 @@ from harness.inference import Failure
 from tests.coding_worker import worker
 from tests.integration.test_grading_review import FACTS, PATHS
 from tests.reference_agents import coding, operations
-from tests.reference_agents.category_a import Script, call
+from tests.reference_agents.scripted import Script, call
 from tests.reference_agents.workflow import Program
 from tests.workflow_checks import check
 

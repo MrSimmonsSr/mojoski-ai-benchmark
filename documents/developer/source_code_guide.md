@@ -54,18 +54,22 @@ The rest of the agentic exercises follow the same broad path. Here's where I'd l
 | Area | Entry points |
 |---|---|
 | Guarded regression | [run_offline.py](../../tests/run_offline.py) installs the socket guard and gives pytest an isolated temporary directory per invocation. It does not use the operator's journal directory as test storage. |
-| FLOW-01 | [category_a.py](../../exercises/category_a.py), [filesystem.py](../../tools/filesystem.py), [fixtures/a08.py](../../fixtures/a08.py), [evaluators/a08.py](../../evaluators/a08.py) |
+| FLOW-01 | [flow_01.py](../../exercises/flow_01.py), [filesystem.py](../../tools/filesystem.py), [fixtures/flow_01.py](../../fixtures/flow_01.py), [evaluators/flow_01.py](../../evaluators/flow_01.py) |
 | FLOW-02 through FLOW-05 | [exercises/operations.py](../../exercises/operations.py), [tools/operations.py](../../tools/operations.py), [evaluators/operations.py](../../evaluators/operations.py) |
-| CAP tasks | [exercises/category_b.py](../../exercises/category_b.py), [tools/category_b.py](../../tools/category_b.py), [evaluators/category_b.py](../../evaluators/category_b.py) |
+| CAP tasks | [exercises/capabilities.py](../../exercises/capabilities.py), [schemas and contacts](../../tools/schemas_and_contacts.py), [responses and orders](../../tools/responses_and_orders.py), [evaluators/capabilities.py](../../evaluators/capabilities.py) |
 | Full offline rehearsal | [test_development.py](../../tests/integration/test_development.py) replaces external boundaries. [coding_worker.py](../../tests/coding_worker.py) simulates jobs. |
 | Boundaries | [test_tool_recovery.py](../../tests/integration/test_tool_recovery.py), [test_docker_worker.py](../../tests/unit/test_docker_worker.py), [test_native_loop.py](../../tests/integration/test_native_loop.py) |
 | Grading | [common.py](../../evaluators/common.py), [test_grading_review.py](../../tests/integration/test_grading_review.py), [test_remediation.py](../../tests/integration/test_remediation.py) |
+
+For modules dedicated to one exercise, use the lowercase ID with an underscore. For example, follow FLOW-01 from the [catalog](../../exercises/catalog.py) through the [owner and evaluator bindings](../../harness/workflows.py) to the [integration tests](../../tests/integration/test_flow_01.py), [scripted edits](../../tests/reference_agents/flow_01.py) and [expected outcomes](../../tests/fixtures/flow_01/outcomes.json). Name shared modules by responsibility, as in the [capability examples](../../tests/reference_agents/capabilities.py) and [scripted test transport](../../tests/reference_agents/scripted.py).
 
 FLOW-01 creates a private directory under the checkout's `sandboxes` folder during planning and execution. On Windows, `os.access` can report write access even when directory creation is denied. The fixture tries the actual creation and retries only name collisions, up to eight attempts total. Only a successful creation gives the fixture ownership for cleanup. If creation is denied, check that the account running the tests or benchmark can create private directories there. The [workspace tests](../../tests/integration/test_workspace_creation.py) cover this failure and cleanup after partial setup.
 
 Keep reference scripts, private cases and fault controls away from candidate-visible workspaces; otherwise a model could inadvertently see the very answers we're using to assess it. See the [development guide](development_guide.md) for routine verification.
 
 ## Read and review a run
+
+When changing source paths, update the explicit review source list in [review.py](../../harness/review.py). Export and judgment updates require the current source paths in the saved manifest. Extra local modules remain hash-only. The methodology version alone cannot identify compatible software layouts. Use the original software release for [incompatible review packages](../user/reviewing_results.md#reviewing-runs-from-another-release).
 
 The CLI in [benchmark.py](../../harness/benchmark.py) shares read-only prerequisite checks between preview and execution. It records the host's static hardware and runtime details once in the run configuration. If the user cancels in a controlled way, [offline.py](../../harness/offline.py) carries the exception and its sealed scheduled report through fixture cleanup. The scheduler verifies and records the receipt before propagating the cancellation.
 

@@ -5,10 +5,10 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-from fixtures.a08 import disposable, snapshot
+from fixtures.flow_01 import disposable, snapshot
 from harness.workflows import trial as run_trial
 from harness.inference import Failure
-from tests.reference_agents.a08 import Script, edit
+from tests.reference_agents.flow_01 import Script, edit
 from tests.native_probe import file_session
 
 pytestmark = pytest.mark.usefixtures("private_journals")
