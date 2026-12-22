@@ -1,6 +1,7 @@
 """Cold inference samples and independent cognitive conversations over native Ollama."""
 import asyncio
 import subprocess
+import sys
 from time import monotonic_ns
 
 import httpx
@@ -46,9 +47,15 @@ def blocks(selection):
 
 def gpu():
     """Optional before/loaded device memory snapshots."""
+    if sys.platform == "linux":
+        binary = "/usr/bin/nvidia-smi"
+    elif sys.platform == "win32":
+        binary = r"C:\Windows\System32\nvidia-smi.exe"
+    else:
+        return None, None
     try:
         output = subprocess.check_output(
-            [r"C:\Windows\System32\nvidia-smi.exe", "--query-gpu=memory.used,memory.total",
+            [binary, "--query-gpu=memory.used,memory.total",
              "--format=csv,noheader,nounits"], text=True, timeout=5, stderr=subprocess.DEVNULL)
         used, total = map(int, output.splitlines()[0].split(","))
         if 0 <= used <= total:

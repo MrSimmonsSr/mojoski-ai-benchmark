@@ -3,6 +3,7 @@ import ctypes as c
 import os
 from pathlib import Path
 import re
+import sys
 
 from .inference import Failure
 
@@ -13,7 +14,12 @@ def require(ok, detail):
 
 
 def image(pid):
-    """Pin a Windows process lifetime and its actual executable path."""
+    """Pin a supported local process lifetime and its executable path."""
+    if sys.platform == "linux":
+        from .linux_host import image as linux_image
+        return linux_image(pid)
+    if sys.platform != "win32":
+        raise Failure("isolation", "unsupported process observation")
     kernel = c.WinDLL("kernel32.dll")
     kernel.OpenProcess.restype = c.c_void_p
     handle = c.c_void_p(kernel.OpenProcess(0x1000, 0, pid))
@@ -33,7 +39,11 @@ class ServiceLog:
     """Read the configured cache policy and fresh access log without GPU initialization."""
 
     def __init__(self):
-        self.log = Path(os.environ["LOCALAPPDATA"]) / "Ollama" / "server.log"
+        if sys.platform == "linux":
+            self.log = Path.home() / ".ollama" / "logs" / "server.log"
+        else:
+            require(sys.platform == "win32", "unsupported service log")
+            self.log = Path(os.environ["LOCALAPPDATA"]) / "Ollama" / "server.log"
         with self.log.open("rb") as stream:
             configs = [line for line in stream if b"server config" in line]
             self.offset = stream.tell()

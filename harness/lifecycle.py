@@ -2,6 +2,7 @@
 import asyncio
 import re
 import subprocess
+import sys
 
 import httpx
 
@@ -13,6 +14,11 @@ from .runner_observer import ServiceLog, image, require
 
 def listener():
     """Pin the local API listener and its process identity at request boundaries."""
+    if sys.platform == "linux":
+        from .linux_host import listener as linux_listener
+        return linux_listener()
+    if sys.platform != "win32":
+        raise Failure("isolation", "unsupported listener observation")
     rows = subprocess.check_output(
         [r"C:\Windows\System32\netstat.exe", "-ano"], timeout=5, text=True).splitlines()
     tcp = [r for r in map(str.split, rows) if r and r[0] == "TCP"]
@@ -100,6 +106,9 @@ class Inventory:
         self.path, self.wrapper = path, wrapper
         self.source = ServiceLog()
         self.owner = listener()
+        if sys.platform == "linux":
+            from .linux_host import log_is_owned
+            log_is_owned(self.owner[0], self.source.log)
         self.text = ""
         journal.record("isolation", service=self.owner, wrapper=wrapper, artifact=model)
 

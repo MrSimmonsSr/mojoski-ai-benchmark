@@ -199,8 +199,15 @@ def source():
 
 def preflight(codes):
     """Check host and isolation requirements; inspect Docker only for code-execution tasks."""
-    if sys.platform != "win32" or ctypes.windll.shell32.IsUserAnAdmin():
-        raise ValueError("use a non-administrator Windows terminal")
+    if sys.platform == "win32":
+        if ctypes.windll.shell32.IsUserAnAdmin():
+            raise ValueError("use a non-administrator Windows terminal")
+    elif sys.platform == "linux":
+        from .linux_host import native
+        if not native() or os.geteuid() == 0 or platform.machine().lower() not in ("x86_64", "amd64"):
+            raise ValueError("use a regular native Linux x86_64 account; WSL is not supported")
+    else:
+        raise ValueError("unsupported host; use native Windows x64 or Linux x86_64")
     development.isolation_check(os.environ)
     if any(c.startswith("CODE") or c in direct.CODE_TASKS for c in codes):
         return development.DockerWorker(())  # inspect the pinned local image, no container
@@ -216,6 +223,19 @@ def runtime(worker):
             info["docker"] = worker.cli("version", "--format", "{{.Server.Version}}") or "unknown"
         except (OSError, Failure, subprocess.SubprocessError, UnicodeError):
             pass
+    if sys.platform == "linux":
+        try:
+            for line in Path("/proc/meminfo").read_text().splitlines():
+                if line.startswith("MemTotal:"):
+                    info["ram"] = f"{int(line.split()[1]) / 2**20:g} GiB"
+                    break
+            for line in Path("/proc/cpuinfo").read_text().splitlines():
+                if line.startswith("model name"):
+                    info["cpu"] = line.partition(":")[2].strip() or "unknown"
+                    break
+        except (OSError, ValueError):
+            pass
+        return info
     if sys.platform != "win32":
         return info
     import winreg
@@ -259,7 +279,7 @@ def run(args):
     if args.dry_run:
         print("\nDRY RUN - no trials executed")
         print("-" * 72)
-        print("  Checked: local metadata, artifact sizes, options, non-admin Windows")
+        print("  Checked: local metadata, artifact sizes, options, supported regular-user host")
         print("           and environment isolation.")
         print("  Pinned Docker image verified." if worker else "  Docker not required for this scope.")
         print("  Unchecked: storage writes, full artifact hashes, idle inventory, service")

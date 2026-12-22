@@ -1,4 +1,4 @@
-"""Set up the project's private Windows Python environment without running a benchmark."""
+"""Set up a private supported Python environment without running a benchmark."""
 import argparse
 import ctypes
 import os
@@ -20,13 +20,17 @@ def require_directory(path):
 
 
 def check_host():
-    """Require native Windows x64 CPython 3.13 and regular user privileges."""
-    if (sys.platform != "win32" or sys.implementation.name != "cpython"
-            or sys.version_info[:2] != (3, 13) or sys.maxsize <= 2**32
-            or platform.machine().upper() not in ("AMD64", "X86_64")):
-        raise ValueError("Use native Windows x64 CPython 3.13. See INSTALL.md.")
-    if ctypes.windll.shell32.IsUserAnAdmin():
-        raise ValueError("Run setup as your regular Windows user, not as administrator.")
+    """Require native x64 CPython 3.13 and regular user privileges."""
+    linux = (sys.platform == "linux" and "microsoft" not in platform.release().lower()
+             and not os.environ.get("WSL_DISTRO_NAME"))
+    native = (sys.platform == "win32" or linux) and platform.machine().upper() in ("AMD64", "X86_64")
+    if (not native or sys.implementation.name != "cpython"
+            or sys.version_info[:2] != (3, 13) or sys.maxsize <= 2**32):
+        raise ValueError("Use native Windows or Linux x64 CPython 3.13; WSL is unsupported. See INSTALL.md.")
+    elevated = (ctypes.windll.shell32.IsUserAnAdmin() if sys.platform == "win32"
+                else os.geteuid() == 0)
+    if elevated:
+        raise ValueError("Run setup as your regular user, not as administrator or root.")
 
 
 def run(*args):
@@ -40,25 +44,36 @@ def python_setup():
     folders = [ROOT / name for name in PRIVATE]
     for folder in [venv, *folders]:
         require_directory(folder)
-    python = venv / "Scripts/python.exe"
+    windows = sys.platform == "win32"
+    python = venv / ("Scripts/python.exe" if windows else "bin/python3.13")
     if venv.exists():
         # Do not repair, clear or reuse a foreign/shared environment.
-        for path in (venv / "Scripts", venv / "Lib", venv / "Lib/site-packages"):
+        internals = (("Scripts", "Lib", "Lib/site-packages") if windows
+                     else ("bin", "lib", "lib/python3.13/site-packages"))
+        for name in internals:
+            path = venv / name
             require_directory(path)
         cfg = venv / "pyvenv.cfg"
         if (not cfg.is_file() or cfg.is_symlink() or not python.is_file()
                 or python.is_symlink()
                 or "include-system-site-packages = false" not in
                 cfg.read_text(encoding="utf-8").lower().splitlines()):
-            raise ValueError("Existing .venv is not a private Windows environment. See INSTALL.md.")
+            raise ValueError("Existing .venv is not a private supported environment. See INSTALL.md.")
         print("Using existing .venv", flush=True)
     else:
         print("Creating .venv", flush=True)
-        run(sys.executable, "-I", "-m", "venv", venv)
+        if windows:
+            run(sys.executable, "-I", "-m", "venv", venv)
+        else:
+            # A regular copied interpreter keeps the no-redirect check
+            # meaningful where Unix venv would otherwise use symlinks.
+            run(sys.executable, "-I", "-m", "venv", "--copies", venv)
     # Verify the interpreter is actually a private environment of the supported version.
+    host_check = ("sys.platform == 'win32'" if windows
+                  else "sys.platform == 'linux' and 'microsoft' not in platform.release().lower()")
     run(python, "-I", "-c",
         "import pathlib,sys,platform; "
-        "assert sys.platform == 'win32' and sys.version_info[:2] == (3,13) "
+        f"assert {host_check} and sys.version_info[:2] == (3,13) "
         "and sys.maxsize > 2**32 and platform.machine().upper() in ('AMD64','X86_64') "
         "and sys.prefix != sys.base_prefix "
         "and pathlib.Path(sys.prefix).resolve() == pathlib.Path('.venv').resolve(), "
@@ -82,18 +97,26 @@ def check_image(pull=False):
     from harness.coding_isolation import IMAGE
     from harness.docker_worker import DockerWorker
 
-    local = os.environ.get("LOCALAPPDATA")
-    if not local or os.environ.get("DOCKER_CONTEXT"):
-        raise ValueError("Use the local Docker Desktop engine without DOCKER_CONTEXT.")
-    binary = Path(local) / "Programs/DockerDesktop/resources/bin/docker.exe"
+    if os.environ.get("DOCKER_CONTEXT") or os.environ.get("DOCKER_HOST"):
+        raise ValueError("Use the local Docker engine without Docker overrides.")
+    if sys.platform == "linux":
+        binary = Path("/usr/bin/docker")
+        prefix = [str(binary), "--host", f"unix:///run/user/{os.getuid()}/docker.sock"]
+    else:
+        local = os.environ.get("LOCALAPPDATA")
+        if not local:
+            raise ValueError("Use the local Docker Desktop engine.")
+        binary = Path(local) / "Programs/DockerDesktop/resources/bin/docker.exe"
+        prefix = [str(binary), "--host", "npipe:////./pipe/docker_engine"]
     if not binary.is_file():
-        raise ValueError("Install Docker Desktop as described in INSTALL.md.")
-    prefix = [str(binary), "--host", "npipe:////./pipe/docker_engine"]
+        if sys.platform == "win32":
+            raise ValueError("Install Docker Desktop as described in INSTALL.md.")
+        raise ValueError("Install the supported Docker engine as described in INSTALL_LINUX.md.")
     version = subprocess.run([*prefix, "version", "--format",
                               "{{.Server.Os}}/{{.Server.Arch}}"],
                              capture_output=True, text=True, timeout=10)
     if version.returncode or version.stdout.strip() != "linux/amd64":
-        raise ValueError("Start Docker Desktop in Linux/amd64 mode; see INSTALL.md.")
+        raise ValueError("Start the local Linux/amd64 Docker engine; see INSTALL.md.")
     inspect = subprocess.run([*prefix, "image", "inspect", IMAGE],
                              capture_output=True, timeout=10)
     if inspect.returncode:
@@ -152,8 +175,11 @@ def main(argv=None):
     if image_status:
         print("Docker image not verified. Finish Docker setup in INSTALL.md before benchmarking.")
     print("\nActivate your environment in the terminal:")
-    print(r"  PowerShell: .\.venv\Scripts\Activate.ps1")
-    print("  Git Bash:   source .venv/Scripts/activate")
+    if sys.platform == "linux":
+        print("  Bash: source .venv/bin/activate")
+    else:
+        print(r"  PowerShell: .\.venv\Scripts\Activate.ps1")
+        print("  Git Bash:   source .venv/Scripts/activate")
     print("Then run:    mojoski-ai --help")
     print("No models, containers or benchmarks were run.")
     # Python-only setup can succeed before Docker is installed. Explicit image

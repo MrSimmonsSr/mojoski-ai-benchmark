@@ -1,11 +1,13 @@
-"""Local Windows Docker CLI worker. Bind every job to a trusted rehearsal or the authorized workspace."""
+"""Local Docker CLI worker for isolated coding and cognitive jobs."""
 from dataclasses import dataclass
 from io import BytesIO
 import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
+import sys
 import tarfile
 from threading import Thread
 from uuid import uuid4
@@ -115,9 +117,23 @@ class DockerWorker:
         self.trusted = frozenset(trusted_snapshots)
         self.active = {}
         self.events = []
-        binary = Path(os.environ["LOCALAPPDATA"]) / "Programs/DockerDesktop/resources/bin/docker.exe"
-        self.prefix = [str(binary), "--host", "npipe:////./pipe/docker_engine"]
-        require(binary.is_file() and not os.environ.get("DOCKER_CONTEXT"), "local engine unavailable")
+        require(not os.environ.get("DOCKER_CONTEXT") and not os.environ.get("DOCKER_HOST"),
+                "local engine unavailable")
+        if sys.platform == "linux":
+            binary = Path("/usr/bin/docker")
+            socket = Path(f"/run/user/{os.getuid()}/docker.sock")
+            endpoint = socket.lstat()
+            require(binary.is_file() and not binary.is_symlink()
+                    and stat.S_ISSOCK(endpoint.st_mode) and endpoint.st_uid == os.getuid(),
+                    "local rootless Docker engine unavailable")
+            self.prefix = [str(binary), "--host", "unix://" + str(socket)]
+            security = json.loads(self.cli("info", "--format", "{{json .SecurityOptions}}"))
+            require("name=rootless" in security, "Docker engine is not rootless")
+        else:
+            require(sys.platform == "win32", "unsupported Docker host")
+            binary = Path(os.environ["LOCALAPPDATA"]) / "Programs/DockerDesktop/resources/bin/docker.exe"
+            self.prefix = [str(binary), "--host", "npipe:////./pipe/docker_engine"]
+            require(binary.is_file(), "local engine unavailable")
         image, = json.loads(self.cli("image", "inspect", IMAGE))
         config = image["Config"]
         require(image["Id"] == IMAGE.split("@")[1] and image["Os"] == "linux"
