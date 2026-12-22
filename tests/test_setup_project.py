@@ -16,6 +16,12 @@ spec.loader.exec_module(setup)
 
 
 class SetupTests(unittest.TestCase):
+    def setUp(self):
+        # Keep the original Windows setup controls active on Linux test hosts.
+        platform_patch = patch.object(setup.sys, "platform", "win32")
+        platform_patch.start()
+        self.addCleanup(platform_patch.stop)
+
     def test_clean_setup_uses_only_venv_pip_and_private_storage(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -151,6 +157,73 @@ class SetupTests(unittest.TestCase):
                 setup.main(["--help"])
             self.assertEqual(exc.exception.code, 0)
             host.assert_not_called()
+
+
+class LinuxSetupTests(unittest.TestCase):
+    """Exercise Linux selection without starting a service or installing packages."""
+
+    def test_private_venv_uses_copied_linux_interpreter(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.object(setup, "ROOT", root), patch.object(
+                setup.sys, "platform", "linux"
+            ), patch.object(setup, "run") as run:
+                python = setup.python_setup()
+            self.assertEqual(python, root / ".venv/bin/python3.13")
+            self.assertEqual(run.call_args_list[0].args,
+                             (sys.executable, "-I", "-m", "venv", "--copies", root / ".venv"))
+            self.assertIn("sys.platform == 'linux'", run.call_args_list[1].args[-1])
+            self.assertTrue(all((root / folder).is_dir() for folder in setup.PRIVATE))
+
+    def test_linux_image_uses_local_socket_and_original_pin(self):
+        coding = ModuleType("harness.coding_isolation")
+        coding.IMAGE = "python@sha256:example"
+        worker = ModuleType("harness.docker_worker")
+        worker.DockerWorker = Mock()
+        with patch.dict(sys.modules, {
+            "harness.coding_isolation": coding, "harness.docker_worker": worker,
+        }), patch.object(setup.sys, "platform", "linux"), patch.object(
+            Path, "is_file", return_value=True
+        ), patch.object(setup.subprocess, "run", side_effect=[
+            Mock(returncode=0, stdout="linux/amd64"), Mock(returncode=0)
+        ]) as call:
+            setup.check_image()
+        self.assertEqual(call.call_args_list[1].args[0][-3:], ["image", "inspect", coding.IMAGE])
+        worker.DockerWorker.assert_called_once_with(())
+
+
+class MacSetupTests(unittest.TestCase):
+    """Exercise the native arm64 paths without installing packages or starting Docker."""
+
+    def test_private_venv_uses_copied_macos_interpreter(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with patch.object(setup, "ROOT", root), patch.object(
+                setup.sys, "platform", "darwin"
+            ), patch.object(setup, "run") as run:
+                python = setup.python_setup()
+            self.assertEqual(python, root / ".venv/bin/python3.13")
+            self.assertEqual(run.call_args_list[0].args,
+                             (sys.executable, "-I", "-m", "venv", "--copies", root / ".venv"))
+            self.assertIn("sys.platform == 'darwin'", run.call_args_list[1].args[-1])
+            self.assertTrue(all((root / folder).is_dir() for folder in setup.PRIVATE))
+
+    def test_macos_image_inspection_selects_pinned_amd64_variant(self):
+        coding = ModuleType("harness.coding_isolation")
+        coding.IMAGE = "python@sha256:example"
+        worker = ModuleType("harness.docker_worker")
+        worker.DockerWorker = Mock()
+        with patch.dict(sys.modules, {
+            "harness.coding_isolation": coding, "harness.docker_worker": worker,
+        }), patch.object(setup.sys, "platform", "darwin"), patch.object(
+            Path, "is_file", return_value=True
+        ), patch.object(setup.subprocess, "run", side_effect=[
+            Mock(returncode=0, stdout="linux/arm64"), Mock(returncode=0)
+        ]) as call:
+            setup.check_image()
+        self.assertEqual(call.call_args_list[1].args[0][-5:],
+                         ["image", "inspect", "--platform", "linux/amd64", coding.IMAGE])
+        worker.DockerWorker.assert_called_once_with(())
 
 
 if __name__ == "__main__":

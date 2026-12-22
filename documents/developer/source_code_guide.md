@@ -14,6 +14,27 @@ Here's a map of the main modules you'll encounter as you work through the code. 
 
 The root `setup.ps1` and `setup.sh` scripts call `setup_project.py`, which creates or reuses the local Python environment, installs the pinned dependencies, registers the console command and creates the private output directories. Its Docker image check reuses the worker's local image policy, and a download requires explicit `--pull-image`. None of these setup paths launches a benchmark. See [INSTALL.md](../../INSTALL.md) for both automated and manual setup.
 
+The Linux branch of `setup.sh` selects native x86_64 CPython 3.13 and uses
+`.venv/bin/python3.13`. `setup_project.py` rejects WSL and root execution.
+`linux_host.py` reads procfs to bind the exact loopback socket to a
+same-user Ollama process and its start tick, and checks that the service's
+stdout and stderr point to the log read by `runner_observer.py`.
+`lifecycle.py` calls these observations at its normal request boundaries.
+`docker_worker.py` selects the local rootless Unix socket and retains the
+pinned Linux amd64 worker. These host-specific paths preserve the shared
+scheduler, exercise contracts and grading. See [the proposed Linux
+guide](../../INSTALL_LINUX.md) for its validation status.
+
+The macOS branch of `setup.sh` selects native arm64 CPython 3.13 and uses
+`.venv/bin/python3.13`. `setup_project.py` checks the host and private
+environment before installing. `runner_observer.py` supplies the macOS
+process birth time and log path; `lifecycle.py` uses its exact loopback
+listener observation. `docker_worker.py` selects Docker Desktop's local Unix
+socket and requests the pinned Linux amd64 worker under emulation. These
+host-specific paths preserve the shared scheduler, exercise contracts and
+grading. See [the proposed macOS guide](../../INSTALL_MACOS.md) for its
+validation status.
+
 ## Follow a direct workload
 
 The CLI and model resolver are shared across all three suites. The `mojoski-ai` command is registered by [pyproject.toml](../../pyproject.toml) and calls `harness.benchmark:main` directly. [exercises/direct.py](../../exercises/direct.py) defines INF-01–06 and COG-01–20, including workload construction and the uniform cognitive instructions. [benchmark.py](../../harness/benchmark.py) selects the suite, exercise IDs and seeds. [models.py](../../harness/models.py) resolves native settings with a shared precedence for all suites; only the inference generation limit is a controlled workload default. Missing sampling or thinking preferences are omitted from the native request; [development.py](../../harness/development.py) schedules one model at a time and hands direct blocks to [direct.py](../../harness/direct.py).

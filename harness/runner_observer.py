@@ -3,6 +3,9 @@ import ctypes as c
 import os
 from pathlib import Path
 import re
+import struct
+import subprocess
+import sys
 
 from .inference import Failure
 
@@ -13,7 +16,25 @@ def require(ok, detail):
 
 
 def image(pid):
-    """Pin a Windows process lifetime and its actual executable path."""
+    """Pin a supported local process lifetime and its executable path."""
+    if sys.platform == "linux":
+        from .linux_host import image as linux_image
+        return linux_image(pid)
+    if sys.platform == "darwin":
+        # proc_bsdinfo exposes microsecond birth time. PID alone can be reused
+        # between inventory checks, so both observations form the identity.
+        proc = c.CDLL("/usr/lib/libproc.dylib")
+        proc.proc_pidpath.argtypes = (c.c_int, c.c_void_p, c.c_uint32)
+        proc.proc_pidinfo.argtypes = (c.c_int, c.c_int, c.c_uint64, c.c_void_p, c.c_int)
+        path = c.create_string_buffer(4096)
+        info = c.create_string_buffer(136)
+        require(proc.proc_pidpath(pid, path, len(path)) > 0
+                and proc.proc_pidinfo(pid, 3, 0, info, len(info)) == len(info),
+                "process identity")
+        started = struct.unpack_from("=QQ", info, 120)
+        require(started[0] > 0 and path.value, "process identity")
+        return Path(os.fsdecode(path.value)), started
+    require(sys.platform == "win32", "unsupported process observation")
     kernel = c.WinDLL("kernel32.dll")
     kernel.OpenProcess.restype = c.c_void_p
     handle = c.c_void_p(kernel.OpenProcess(0x1000, 0, pid))
@@ -29,11 +50,43 @@ def image(pid):
         kernel.CloseHandle(handle)
 
 
+def mac_listener():
+    """Require exactly one IPv4 loopback Ollama listener on native macOS."""
+    # Numeric output avoids DNS aliases. A wildcard or additional IPv6 socket
+    # changes the API's exposure and is not silently accepted.
+    output = subprocess.run(
+        ["/usr/sbin/lsof", "-nP", "-iTCP:11434", "-sTCP:LISTEN", "-Fpn"],
+        capture_output=True, text=True, timeout=5)
+    if output.returncode != 0:
+        raise Failure("isolation", "cannot inspect Ollama listener")
+    owner = None
+    bindings = []
+    for line in output.stdout.splitlines():
+        if line.startswith("p"):
+            owner = line[1:]
+        elif line.startswith("n"):
+            bindings.append((owner, line[1:]))
+    if len(bindings) != 1 or bindings[0][1] != "127.0.0.1:11434":
+        raise Failure("isolation", "expected one loopback Ollama listener")
+    try:
+        pid = int(bindings[0][0])
+    except (TypeError, ValueError) as exc:
+        raise Failure("isolation", "invalid Ollama listener owner") from exc
+    binary, started = image(pid)
+    if binary.name.lower() != "ollama":
+        raise Failure("isolation", "unexpected API owner")
+    return pid, str(binary), started
+
+
 class ServiceLog:
     """Read the configured cache policy and fresh access log without GPU initialization."""
 
     def __init__(self):
-        self.log = Path(os.environ["LOCALAPPDATA"]) / "Ollama" / "server.log"
+        if sys.platform in ("linux", "darwin"):
+            self.log = Path.home() / ".ollama" / "logs" / "server.log"
+        else:
+            require(sys.platform == "win32", "unsupported service log")
+            self.log = Path(os.environ["LOCALAPPDATA"]) / "Ollama" / "server.log"
         with self.log.open("rb") as stream:
             configs = [line for line in stream if b"server config" in line]
             self.offset = stream.tell()

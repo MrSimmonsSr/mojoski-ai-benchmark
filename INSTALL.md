@@ -1,5 +1,8 @@
 # Install Mojoski AI Benchmark
 
+For the proposed native ports, see [Linux x86_64](INSTALL_LINUX.md) or
+[macOS arm64](INSTALL_MACOS.md). Both await live validation.
+
 If you've never run an AI model on your own computer, there are a few things to set up before you can use the benchmark. Fortunately, you only have to do that once. After that, testing a new model is just a command or two.
 
 You don't need a paid AI service to run the benchmark. At present, this installation guide is for Windows 11. Use a regular Windows account, not an administrator terminal, to run the benchmark. Choose PowerShell or Git Bash for the setup instructions below. Both use native Windows Python, Ollama and Docker Desktop; we're not installing a second Linux copy of the benchmark.

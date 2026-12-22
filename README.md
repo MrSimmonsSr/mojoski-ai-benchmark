@@ -38,6 +38,10 @@ What I find particularly interesting is the distinction between what the model d
 
 ## Quick start
 
+The proposed native [Linux x86_64](INSTALL_LINUX.md) and
+[macOS arm64](INSTALL_MACOS.md) ports have separate installation guides. Their
+live service and Docker paths still require validation before support is released.
+
 Upgrading from v0.1.0? Read the [v0.2.0 release notes](documents/developer/release_notes_0.2.0.md) before updating, especially if you need to regenerate a review package.
 
 If this is your first time here, follow the [installation guide](INSTALL.md). It explains what you need to install, why you need each component, and how to get a copy of the benchmark. The included setup script takes care of the Python environment and registers the `mojoski-ai` command. You can use either PowerShell or Git Bash on Windows. If you're a Linux or macOS user, don't worry! Supporting those platforms, including the native Bash environment, is my highest development priority following the initial release.

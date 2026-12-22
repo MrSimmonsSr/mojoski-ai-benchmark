@@ -11,7 +11,8 @@ def test_listener_checks_only_service_endpoints():
     """Unrelated connections are permitted, but the API must remain local."""
     from pathlib import Path
     base = "TCP 127.0.0.1:11434 0.0.0.0:0 LISTENING 40\n"
-    with patch.object(lifecycle, "image", return_value=(Path("ollama.exe"), 11)), \
+    with patch.object(lifecycle.sys, "platform", "win32"), \
+            patch.object(lifecycle, "image", return_value=(Path("ollama.exe"), 11)), \
             patch.object(lifecycle.subprocess, "check_output") as table:
         table.return_value = base
         original = lifecycle.listener()
@@ -32,7 +33,8 @@ def test_listener_checks_only_service_endpoints():
 
 def test_listener_rejects_unexpected_api_owner():
     from pathlib import Path
-    with patch.object(lifecycle, "image", return_value=(Path("other.exe"), 11)), \
+    with patch.object(lifecycle.sys, "platform", "win32"), \
+            patch.object(lifecycle, "image", return_value=(Path("other.exe"), 11)), \
             patch.object(lifecycle.subprocess, "check_output",
                          return_value="TCP 127.0.0.1:11434 0.0.0.0:0 LISTENING 40\n"):
         with pytest.raises(Failure, match="unexpected API owner"):

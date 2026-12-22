@@ -1,11 +1,13 @@
-"""Local Windows Docker CLI worker. Bind every job to a trusted rehearsal or the authorized workspace."""
+"""Local Docker CLI worker for isolated coding and cognitive jobs."""
 from dataclasses import dataclass
 from io import BytesIO
 import json
 import os
 from pathlib import Path
 import re
+import stat
 import subprocess
+import sys
 import tarfile
 from threading import Thread
 from uuid import uuid4
@@ -115,10 +117,37 @@ class DockerWorker:
         self.trusted = frozenset(trusted_snapshots)
         self.active = {}
         self.events = []
-        binary = Path(os.environ["LOCALAPPDATA"]) / "Programs/DockerDesktop/resources/bin/docker.exe"
-        self.prefix = [str(binary), "--host", "npipe:////./pipe/docker_engine"]
-        require(binary.is_file() and not os.environ.get("DOCKER_CONTEXT"), "local engine unavailable")
-        image, = json.loads(self.cli("image", "inspect", IMAGE))
+        require(not os.environ.get("DOCKER_CONTEXT") and not os.environ.get("DOCKER_HOST"),
+                "local engine unavailable")
+        if sys.platform == "linux":
+            binary = Path("/usr/bin/docker")
+            socket = Path(f"/run/user/{os.getuid()}/docker.sock")
+            endpoint = socket.lstat()
+            require(binary.is_file() and not binary.is_symlink()
+                    and stat.S_ISSOCK(endpoint.st_mode) and endpoint.st_uid == os.getuid(),
+                    "local rootless Docker engine unavailable")
+            self.prefix = [str(binary), "--host", "unix://" + str(socket)]
+            engine = json.loads(self.cli("info", "--format", "{{json .}}"))
+            require("name=rootless" in engine.get("SecurityOptions", ())
+                    and engine.get("CgroupVersion") == "2"
+                    and engine.get("CgroupDriver") == "systemd",
+                    "rootless Docker cgroup policy unavailable")
+            image, = json.loads(self.cli("image", "inspect", IMAGE))
+        elif sys.platform == "darwin":
+            binary = Path("/Applications/Docker.app/Contents/Resources/bin/docker")
+            socket = Path.home() / ".docker" / "run" / "docker.sock"
+            endpoint = socket.lstat()
+            require(binary.is_file() and not binary.is_symlink() and
+                    stat.S_ISSOCK(endpoint.st_mode) and endpoint.st_uid == os.getuid(),
+                    "local Docker Desktop unavailable")
+            self.prefix = [str(binary), "--host", "unix://" + str(socket)]
+            image, = json.loads(self.cli("image", "inspect", "--platform", "linux/amd64", IMAGE))
+        else:
+            require(sys.platform == "win32", "unsupported Docker host")
+            binary = Path(os.environ["LOCALAPPDATA"]) / "Programs/DockerDesktop/resources/bin/docker.exe"
+            self.prefix = [str(binary), "--host", "npipe:////./pipe/docker_engine"]
+            require(binary.is_file(), "local engine unavailable")
+            image, = json.loads(self.cli("image", "inspect", IMAGE))
         config = image["Config"]
         require(image["Id"] == IMAGE.split("@")[1] and image["Os"] == "linux"
                 and image["Architecture"] == "amd64" and not config.get("Volumes")
@@ -173,6 +202,10 @@ class DockerWorker:
                   "--security-opt=no-new-privileges", "--user", job.user, "--log-driver=none",
                   "--pids-limit", str(job.pids), "--cpus", str(job.cpu), "--memory", f"{job.memory_mb}m",
                   "--memory-swap", f"{job.memory_mb}m", "--label", "agentic.job=" + key]
+        if sys.platform == "darwin":
+            # The pinned worker is Linux amd64. Docker Desktop performs the
+            # emulation on Apple Silicon; the image and inspect checks remain exact.
+            common.extend(("--platform", "linux/amd64"))
         state = self.active[key] = Owned(job)
         try:
             # This first container never starts. Docker cp extracts our generated tar.
