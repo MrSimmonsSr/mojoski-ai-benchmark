@@ -17,7 +17,7 @@ from harness.inference import Failure
 from harness.effects import authorized_state
 from harness.strands_workflow import render
 from harness.workflows import OWNERS
-from tests.reference_agents.category_a import call
+from tests.reference_agents.scripted import call
 from tests.strands_scenarios import Service, interleaved, references, stress, workflow
 from tests.strands_trial import REJECTION, Trial
 from tools.registry import Tool

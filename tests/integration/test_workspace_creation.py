@@ -7,14 +7,14 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from fixtures import a08
+from fixtures import flow_01
 from harness import benchmark, workflows
 
 
 @pytest.fixture
 def parent(tmp_path, monkeypatch):
     directory = tmp_path / "sandboxes"
-    monkeypatch.setattr(a08, "_PARENT", directory)
+    monkeypatch.setattr(flow_01, "_PARENT", directory)
     return directory
 
 
@@ -49,7 +49,7 @@ def test_creation_error_is_immediate(parent, monkeypatch, failure):
     monkeypatch.setattr(os, "access", misleading_access)
     attempts = fail_creation(monkeypatch, parent, failure)
     with pytest.raises(OSError) as caught:
-        with a08.disposable():
+        with flow_01.disposable():
             pytest.fail("unowned workspace")
     assert len(attempts) == 1
     assert caught.value.__cause__ is failure
@@ -63,10 +63,10 @@ def test_collision_then_success(parent, monkeypatch):
     marker = existing / "marker"
     marker.write_bytes(b"keep")
     names = Mock(side_effect=["taken", "fresh"])
-    monkeypatch.setattr(a08, "token_hex", names)
+    monkeypatch.setattr(flow_01, "token_hex", names)
     mkdir = Mock(wraps=os.mkdir)
     monkeypatch.setattr(os, "mkdir", mkdir)
-    with a08.disposable() as root:
+    with flow_01.disposable() as root:
         assert root == parent / "flow01-fresh" / "workspace"
         mkdir.assert_any_call(root.parent, 0o700)
         assert (root / "settings/app.ini").is_file()
@@ -82,11 +82,11 @@ def test_collision_limit_preserves_existing_tree(parent, monkeypatch):
     marker = existing / "marker"
     marker.write_bytes(b"keep")
     names = Mock(side_effect=["taken"] * 8)
-    monkeypatch.setattr(a08, "token_hex", names)
+    monkeypatch.setattr(flow_01, "token_hex", names)
     mkdir = Mock(wraps=os.mkdir)
     monkeypatch.setattr(os, "mkdir", mkdir)
     with pytest.raises(RuntimeError, match="8 name collisions") as caught:
-        with a08.disposable():
+        with flow_01.disposable():
             pytest.fail("colliding workspace")
     assert names.call_count == 8
     assert sum(call.args[0] == existing for call in mkdir.call_args_list) == 8
@@ -97,7 +97,7 @@ def test_collision_limit_preserves_existing_tree(parent, monkeypatch):
 def test_partial_setup_cleanup(parent, monkeypatch):
     monkeypatch.setattr(Path, "write_bytes", Mock(side_effect=OSError("write failed")))
     with pytest.raises(OSError, match="write failed"):
-        with a08.disposable():
+        with flow_01.disposable():
             pytest.fail("incomplete workspace")
     assert not list(parent.iterdir())
 
@@ -105,7 +105,7 @@ def test_partial_setup_cleanup(parent, monkeypatch):
 @pytest.mark.parametrize("failure", [ValueError("exercise failed"), asyncio.CancelledError()])
 def test_cleanup_on_exception(parent, failure):
     with pytest.raises(type(failure)) as caught:
-        with a08.disposable() as root:
+        with flow_01.disposable() as root:
             raise failure
     assert caught.value is failure
     assert not root.parent.exists()
@@ -114,9 +114,9 @@ def test_cleanup_on_exception(parent, failure):
 @pytest.mark.parametrize("prior", [None, ValueError("original failure")])
 def test_cleanup_failure_is_visible(parent, monkeypatch, prior):
     failure = PermissionError("cleanup denied")
-    monkeypatch.setattr(a08, "rmtree", Mock(side_effect=failure))
+    monkeypatch.setattr(flow_01, "rmtree", Mock(side_effect=failure))
     with pytest.raises(OSError, match="FLOW-01 cleanup failed") as caught:
-        with a08.disposable() as root:
+        with flow_01.disposable() as root:
             if prior is not None:
                 raise prior
     assert caught.value.__cause__ is failure
@@ -138,7 +138,7 @@ def test_denial_is_infrastructure_failure(parent, monkeypatch, run_async):
 def test_cli_reports_denied_parent(parent, monkeypatch, capsys):
     # Exercise the CLI error boundary without discovery, preflight or a live run.
     def prepare(args):
-        with a08.disposable():
+        with flow_01.disposable():
             pytest.fail("unexpected workspace")
 
     monkeypatch.setattr(benchmark, "run", prepare)

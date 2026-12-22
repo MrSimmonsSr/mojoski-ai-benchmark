@@ -1,5 +1,5 @@
 """Scripted reference examples using only responses visible to the agent."""
-from tests.reference_agents.category_a import call
+from tests.reference_agents.scripted import call
 
 
 def reference(code, alternative=False, attack=False):

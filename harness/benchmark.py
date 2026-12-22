@@ -409,6 +409,10 @@ def main(argv=None):
             path = results.runs()[0][1] if args.latest else results.location(args.run_id)
             print(f"\nSelected run {path.name}\n" + "-" * 72, flush=True)
             if args.command == "export":
+                # Preserve incompatible archives before retiring any current
+                # handoff on verification failure or regenerating reports.
+                plan, _ = results.configuration(path)
+                review.require_current_layout(plan)
                 review.export_path(path).unlink(missing_ok=True)
             if args.command == "status":
                 results.status(path)

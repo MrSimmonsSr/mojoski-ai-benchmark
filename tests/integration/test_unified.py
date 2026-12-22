@@ -11,7 +11,7 @@ from tests.reference_agents import model_profiles as samples
 
 from evaluators import cognitive
 from exercises.direct import NAMES, prompt
-from harness import audit, benchmark, direct, models, results, review
+from harness import agentic, audit, benchmark, direct, models, results, review
 from harness.coding_isolation import Reply
 from harness.inference import Failure
 from harness.docker_worker import DockerWorker
@@ -283,6 +283,10 @@ def test_combined(service):
             assert [r["model"] for r in csv.DictReader(f)] == tags
     assert invoke("export","--latest") == 0
     with ZipFile(path/"review.zip") as archive:
+        assert {"exercises/flow_01.py", "evaluators/flow_01.py", "fixtures/flow_01.py",
+                "exercises/capabilities.py", "evaluators/capabilities.py",
+                "tools/schemas_and_contacts.py", "tools/responses_and_orders.py"} <= set(archive.namelist())
+        assert not any(name.startswith("tests/") for name in archive.namelist())
         assert len(json.loads(archive.read("slots.json"))) == 2
         exported = json.loads(archive.read("direct.json"))
         assert len(exported) == 4
@@ -566,6 +570,53 @@ path = r"C:\Windows\System32"
                   b"ghp_0123456789abcdef", b"-----BEGIN RSA PRIVATE KEY-----"):
         with pytest.raises(ValueError, match="possible credential"):
             review.check_credentials("sample.md", token)
+
+
+@pytest.mark.parametrize("suite", ["inference", "all"])
+def test_incompatible_review_layout_preserves_saved_files(service, monkeypatch, capsys, suite):
+    """Record a different source set from the start, without editing any sealed evidence."""
+    invoke, _, root = service
+    sources = agentic.artifacts()
+    del sources["fixtures/flow_01.py"]
+    sources["pyproject.toml"] = audit.digest((review.ROOT / "pyproject.toml").read_bytes())
+    monkeypatch.setattr(agentic, "artifacts", lambda: sources.copy())
+    extra = ["--exercise", "CAP-01", "--seed", "42"] if suite == "all" else []
+    assert invoke("run", "--model", TAG, "--suite", suite, "--exercise", "INF-01", *extra) == 0
+    path, = root.glob("2*")
+    assert "original software release" in capsys.readouterr().err
+    assert not (path / "review.zip").exists()
+    assert not list(path.glob("export-*.json"))
+    assert invoke("status", "--latest") == 0
+    view = results.load(path)
+    assert review.artifacts(view["plan"]) == sources
+
+    def snapshot():
+        return {p.relative_to(root): audit.digest(p.read_bytes()) for p in root.rglob("*") if p.is_file()}
+
+    # A rejected export must not even start a report refresh or a review prompt.
+    monkeypatch.setattr(results, "render", lambda *args: pytest.fail("unexpected render"))
+    monkeypatch.setattr(review, "prompt", lambda *args: pytest.fail("unexpected prompt"))
+    for name in ("review.zip", "export-original.json"):
+        (path / name).write_bytes(b"original")
+    before = snapshot()
+    assert invoke("export", "--latest") == 1
+    assert "original software release" in capsys.readouterr().err
+    assert snapshot() == before
+
+    # A prior import selects the updated handoff instead of the original.
+    (path / "prior-decisions.json").write_bytes(b"{}")
+    (path / "review-updated.zip").write_bytes(b"updated")
+    before = snapshot()
+    commands = [["export"], ["import-review", "--judgments", str(root / "missing.json")]]
+    if suite == "all":
+        commands.append(["review"])
+    for command in commands:
+        assert invoke(*command, "--latest") == 1
+        assert "original software release" in capsys.readouterr().err
+        assert snapshot() == before
+    review.optional_export(path, view)
+    assert "original software release" in capsys.readouterr().err
+    assert snapshot() == before
 
 
 def test_export_missing_contract_snapshot(service, capsys):

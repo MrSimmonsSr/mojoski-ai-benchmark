@@ -1,5 +1,5 @@
 """Bounded fixture services. All writes follow independent dispatcher authorization."""
-from tools.category_a import capability, field, integer
+from tools.schemas_and_contacts import capability, field, integer
 
 
 def identifier(description):

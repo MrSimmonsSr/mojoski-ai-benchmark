@@ -12,7 +12,7 @@ from harness.inference import Failure
 from harness.strands_workflow import render
 from harness.effects import authorized_state
 from tests.integration.test_strands_context import early, open_trial, reconcile
-from tests.reference_agents.category_a import Script, call
+from tests.reference_agents.scripted import Script, call
 from tests.strands_scenarios import Service, workflow
 from tests.strands_trial import REJECTION
 from tests.workflow_checks import check
@@ -194,7 +194,7 @@ def test_retrieval_typed_before_sdk_conversion(run_async, argument):
     {"session_id": "foreign"}, {"line_range": {"start": 1, "end": 1, "path": "private"}},
 ])
 def test_unknown_lookup_keys_reject_entire_batch(run_async, extra):
-    """F03 applies to the SDK tool too. No silent consumption of extra fields."""
+    """Unknown retrieval arguments must reject the entire batch before any tool executes."""
     order = call("place_order", sku="WD", quantity=6, reference="WEST-7", key="first")
     lookup = call("retrieve_context", reference="missing", **extra)
     script = Script([order, lookup], "{}")

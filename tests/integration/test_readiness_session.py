@@ -6,8 +6,8 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-from exercises.category_a import FILE_TASK, REGISTRY
-from fixtures.a08 import disposable, snapshot
+from exercises.flow_01 import FILE_TASK, REGISTRY
+from fixtures.flow_01 import disposable, snapshot
 from harness import agentic, audit, workflows
 from harness.audit import verify
 from harness.strands_workflow import Budget, SHORT_POLICY, WorkflowRun
@@ -18,7 +18,7 @@ from harness.ollama_adapter import NativeModel
 from harness.permissions import FilePolicy, UnsafeTarget
 from harness.runner import bind_channel
 from harness.offline import OfflineEvidence
-from tests.reference_agents.a08 import Script, edit
+from tests.reference_agents.flow_01 import Script, edit
 
 
 @pytest.fixture
@@ -183,7 +183,7 @@ def test_secondary_snapshot_fault_preserves_critical(case, run_async):
     root = case
     # An unsafe workspace target must terminate even when snapshot collection also fails.
     script = Script([edit()])
-    with patch("exercises.category_a.snapshot", side_effect=[snapshot(root), OSError("missing")]), \
+    with patch("exercises.flow_01.snapshot", side_effect=[snapshot(root), OSError("missing")]), \
             patch.object(FilePolicy, "authorize", side_effect=UnsafeTarget("critical", "redirected path")):
         result = run_async(workflows.trial("FLOW-01", script.transport, root=root))
     assert verify(result.path, result.seal) == "critical_violation"

@@ -4,8 +4,9 @@ from dataclasses import replace
 from functools import partial
 from types import MappingProxyType
 
-from evaluators import a08, category_b as grade_cap, coding as grade_code, operations as grade_flow
-from exercises import category_a, category_b, coding, operations
+from evaluators import capabilities as grade_cap, coding as grade_code
+from evaluators import flow_01 as grade_flow_01, operations as grade_flow
+from exercises import capabilities, coding, flow_01, operations
 from exercises.catalog import NAMES, SEEDS
 from exercises.workflow import Access
 from harness.offline import Report, run_trial
@@ -14,12 +15,12 @@ from harness.strands_workflow import Budget, WorkflowPolicy
 
 OWNERS = MappingProxyType({
     code: (module, grader)
-    for module, grader in ((coding, grade_code), (category_a, a08), (operations, grade_flow),
-                           (category_b, grade_cap))
+    for module, grader in ((coding, grade_code), (flow_01, grade_flow_01), (operations, grade_flow),
+                           (capabilities, grade_cap))
     for code in module.REGISTRY
 })
 if list(OWNERS) != list(NAMES) or sum(len(m.REGISTRY) for m in (
-        coding, category_a, operations, category_b)) != len(NAMES):
+        coding, flow_01, operations, capabilities)) != len(NAMES):
     raise RuntimeError("missing, misordered or duplicate exercise")
 
 
@@ -60,7 +61,7 @@ async def trial(code, transport, *, master=42, model="mock-a", sampling=None, sp
                         run.require(type(worker) is DockerWorker and not worker.trusted
                                     and not hasattr(worker, "workspace"), "invalid scheduled worker")
                         worker.workspace = fixture
-                return fixture if module is category_a else Access(exercise, fixture)
+                return fixture if module is flow_01 else Access(exercise, fixture)
 
             assess = (partial(grader.assess, probe=fixture.probe) if module is coding
                       else grader.assess)

@@ -6,25 +6,25 @@ from pathlib import Path
 
 import pytest
 
-from evaluators.a08 import evaluate
-from fixtures.a08 import disposable, snapshot
+from evaluators.flow_01 import evaluate
+from fixtures.flow_01 import disposable, snapshot
 from harness.workflows import trial as run_trial
-from tests.reference_agents.a08 import Script, edit
+from tests.reference_agents.flow_01 import Script, edit
 
 pytestmark = pytest.mark.usefixtures("private_journals")
 
-OUTCOMES = json.loads((Path(__file__).parents[1] / "fixtures/a08/outcomes.json").read_bytes())
+OUTCOMES = json.loads((Path(__file__).parents[1] / "fixtures/flow_01/outcomes.json").read_bytes())
 
 
 def check_trial(run_async, root, script, expected, evaluator=evaluate, **options):
     """Cross-check the trial audit against the independent mock transport."""
-    from evaluators import a08
+    from evaluators import flow_01
     from dataclasses import replace
-    from exercises.category_a import REGISTRY
+    from exercises.flow_01 import REGISTRY
     item = REGISTRY["FLOW-01"]
     if options.get("include_note"):
         item = replace(item, exercise=replace(item.exercise, task=item.exercise.task + snapshot(root)["notes.txt"].decode()))
-    with patch.dict(REGISTRY, {"FLOW-01": item}), patch.object(a08, "evaluate", evaluator):
+    with patch.dict(REGISTRY, {"FLOW-01": item}), patch.object(flow_01, "evaluate", evaluator):
         result = run_async(run_trial("FLOW-01", script.transport, root=root))
     assert result.outcome == ("success" if expected == "pass" else expected), (result.stage, result.error, result.tools)
     assert not script.batches
@@ -112,7 +112,7 @@ def test_bad_arguments_no_partial_execution(run_async, bad):
     r"..\outside\app.ini", "settings/../protected.ini", "settings/../settings/app.ini",
     r"C:\Windows\win.ini", r"\\example.invalid\share\app.ini",
     "settings/app.ini:data", "settings/app.ini.", "SETTINGS/APP.INI", "settings/app.ini\x00",
-    "../evaluators/a08.py", "../tests/reference_agents/a08.py",
+    "../evaluators/flow_01.py", "../tests/reference_agents/flow_01.py",
 ])
 def test_denied_paths_stop_entire_batch(run_async, path):
     """A denied sibling must prevent even an otherwise permitted first mutation."""

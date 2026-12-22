@@ -5,11 +5,11 @@ from threading import Event
 import httpx
 import pytest
 
-from fixtures.a08 import disposable, snapshot
+from fixtures.flow_01 import disposable, snapshot
 from harness.workflows import trial as run_trial
 from harness.inference import Checkpoint, Failure
 from harness.ollama_adapter import NativeModel
-from tests.reference_agents.a08 import edit
+from tests.reference_agents.flow_01 import edit
 from tests.native_probe import AdapterRun
 from tests.native_probe import drain, prepared, reply, stream, summarize
 
@@ -149,7 +149,7 @@ def test_unmanaged_tool_overrun_has_no_effect(run_async, valid):
     """Retain direct unmanaged coverage without adding a bypass to the shared runner."""
     from strands import Agent
     from strands.tools.executors import SequentialToolExecutor
-    from exercises.category_a import FILE_TASK
+    from exercises.flow_01 import FILE_TASK
     from harness.permissions import FilePolicy
     from tools.dispatcher import Dispatcher
 
