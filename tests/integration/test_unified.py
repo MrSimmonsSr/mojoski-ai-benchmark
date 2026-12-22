@@ -209,9 +209,9 @@ def service(cli, monkeypatch):
         if not fake.tag:
             fake.tag = body["model"]
             fake.lines += ('msg="starting llama-server" --model sha256-xyz --host 127.0.0.1 --offline '
-                           '-c 65536 -np 1 --cache-type-k q8_0 --cache-type-v q8_0\n'
+                           f'-c {fake.context} -np 1 --cache-type-k q8_0 --cache-type-v q8_0\n'
                            'llama_kv_cache: K (q8_0): 544.00 MiB, V (q8_0): 544.00 MiB\n'
-                           'slot load_model: new slot, n_ctx = 65536\n')
+                           f'slot load_model: new slot, n_ctx = {fake.context}\n')
         assert fake.tag == body["model"]
         if status == 400:
             return httpx.Response(status,json={"error":"the prompt is longer than the context length"})
@@ -243,6 +243,26 @@ def service(cli, monkeypatch):
         return httpx.Response(200, json=data)
     monkeypatch.setattr(fake, "reply", respond)
     return cli
+
+
+def test_large_context_across_suites(service):
+    invoke, fake, root = service
+    fake.context = 262144
+    assert invoke("run", "--suite", "all", "--model", TAG, "--seed", "42",
+                  "--exercise", "INF-01", "--exercise", "COG-01", "--exercise", "CAP-01",
+                  "--num-ctx", "131072", "--model-option", TAG+"::num_ctx=262144") == 0
+    assert fake.releases == [TAG] * 3
+    assert [body["options"]["num_ctx"] for body in fake.direct] == [262144, 262144]
+    path, = root.glob("2*")
+    plan = json.loads((path / "configuration.json").read_bytes())
+    agent, = plan["models"]
+    for block in [*plan["direct"], agent]:
+        assert block["settings"]["num_ctx"] == 262144
+    policy = agent["trials"][0]["policy"]
+    assert policy["total"]["tokens"] == policy["total"]["calls"] * 65536
+    assert [row["context_length"] for row in results.load(path)["direct"]] == [262144, 262144]
+    summary = (path / "summary.md").read_text(encoding="utf-8")
+    assert summary.count("num_ctx=262144 (model)") == 3
 
 
 def test_combined(service):
