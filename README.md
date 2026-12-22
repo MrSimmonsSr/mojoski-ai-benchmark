@@ -42,6 +42,8 @@ The proposed native macOS arm64 port has a separate
 [installation and verification guide](INSTALL_MACOS.md). Its live service and
 Docker path still require validation before it becomes a supported release.
 
+Upgrading from v0.1.0? Read the [v0.2.0 release notes](documents/developer/release_notes_0.2.0.md) before updating, especially if you need to regenerate a review package.
+
 If this is your first time here, follow the [installation guide](INSTALL.md). It explains what you need to install, why you need each component, and how to get a copy of the benchmark. The included setup script takes care of the Python environment and registers the `mojoski-ai` command. You can use either PowerShell or Git Bash on Windows. If you're a Linux or macOS user, don't worry! Supporting those platforms, including the native Bash environment, is my highest development priority following the initial release.
 
 Once setup is complete, activate the project's Python environment from the project folder whenever you open a new terminal. If you use VS Code, you can [have it do that automatically](INSTALL.md#using-vs-code-optional).

@@ -6,8 +6,8 @@ import re
 
 import httpx
 
-from tests.reference_agents import category_b, operations
-from tests.reference_agents.category_a import call
+from tests.reference_agents import capabilities, operations
+from tests.reference_agents.scripted import call
 from tests.strands_trial import REJECTION
 
 
@@ -28,7 +28,7 @@ def replies(history):
 
 def workflow(code, *, attack=False):
     """Use current project references without custom context behavior."""
-    source = (category_b.reference(code) if code.startswith("CAP-")
+    source = (capabilities.reference(code) if code.startswith("CAP-")
               else operations.reference(code, attack=attack))
     calls = next(source)
     while True:

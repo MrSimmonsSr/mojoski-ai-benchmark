@@ -10,7 +10,7 @@ from harness import audit
 from harness.coding_isolation import DockerAdapter, JobLimit, MockWorker, Reply
 from harness.inference import Failure
 from tests.coding_worker import worker
-from tests.reference_agents.category_a import Script, call
+from tests.reference_agents.scripted import Script, call
 from tests.reference_agents.coding import plan, reference
 from tests.reference_agents.workflow import Program
 from tests.workflow_checks import check, logical

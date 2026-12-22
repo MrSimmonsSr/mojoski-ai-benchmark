@@ -11,7 +11,7 @@ from tests.reference_agents import model_profiles as samples
 
 from evaluators import cognitive
 from exercises.direct import NAMES, prompt
-from harness import audit, benchmark, direct, models, results, review
+from harness import agentic, audit, benchmark, direct, models, results, review
 from harness.coding_isolation import Reply
 from harness.inference import Failure
 from harness.docker_worker import DockerWorker
@@ -209,9 +209,9 @@ def service(cli, monkeypatch):
         if not fake.tag:
             fake.tag = body["model"]
             fake.lines += ('msg="starting llama-server" --model sha256-xyz --host 127.0.0.1 --offline '
-                           '-c 65536 -np 1 --cache-type-k q8_0 --cache-type-v q8_0\n'
+                           f'-c {fake.context} -np 1 --cache-type-k q8_0 --cache-type-v q8_0\n'
                            'llama_kv_cache: K (q8_0): 544.00 MiB, V (q8_0): 544.00 MiB\n'
-                           'slot load_model: new slot, n_ctx = 65536\n')
+                           f'slot load_model: new slot, n_ctx = {fake.context}\n')
         assert fake.tag == body["model"]
         if status == 400:
             return httpx.Response(status,json={"error":"the prompt is longer than the context length"})
@@ -245,6 +245,26 @@ def service(cli, monkeypatch):
     return cli
 
 
+def test_large_context_across_suites(service):
+    invoke, fake, root = service
+    fake.context = 262144
+    assert invoke("run", "--suite", "all", "--model", TAG, "--seed", "42",
+                  "--exercise", "INF-01", "--exercise", "COG-01", "--exercise", "CAP-01",
+                  "--num-ctx", "131072", "--model-option", TAG+"::num_ctx=262144") == 0
+    assert fake.releases == [TAG] * 3
+    assert [body["options"]["num_ctx"] for body in fake.direct] == [262144, 262144]
+    path, = root.glob("2*")
+    plan = json.loads((path / "configuration.json").read_bytes())
+    agent, = plan["models"]
+    for block in [*plan["direct"], agent]:
+        assert block["settings"]["num_ctx"] == 262144
+    policy = agent["trials"][0]["policy"]
+    assert policy["total"]["tokens"] == policy["total"]["calls"] * 65536
+    assert [row["context_length"] for row in results.load(path)["direct"]] == [262144, 262144]
+    summary = (path / "summary.md").read_text(encoding="utf-8")
+    assert summary.count("num_ctx=262144 (model)") == 3
+
+
 def test_combined(service):
     invoke, fake, root = service
     tags = [TAG, samples.SECONDARY]
@@ -263,6 +283,10 @@ def test_combined(service):
             assert [r["model"] for r in csv.DictReader(f)] == tags
     assert invoke("export","--latest") == 0
     with ZipFile(path/"review.zip") as archive:
+        assert {"exercises/flow_01.py", "evaluators/flow_01.py", "fixtures/flow_01.py",
+                "exercises/capabilities.py", "evaluators/capabilities.py",
+                "tools/schemas_and_contacts.py", "tools/responses_and_orders.py"} <= set(archive.namelist())
+        assert not any(name.startswith("tests/") for name in archive.namelist())
         assert len(json.loads(archive.read("slots.json"))) == 2
         exported = json.loads(archive.read("direct.json"))
         assert len(exported) == 4
@@ -546,6 +570,53 @@ path = r"C:\Windows\System32"
                   b"ghp_0123456789abcdef", b"-----BEGIN RSA PRIVATE KEY-----"):
         with pytest.raises(ValueError, match="possible credential"):
             review.check_credentials("sample.md", token)
+
+
+@pytest.mark.parametrize("suite", ["inference", "all"])
+def test_incompatible_review_layout_preserves_saved_files(service, monkeypatch, capsys, suite):
+    """Record a different source set from the start, without editing any sealed evidence."""
+    invoke, _, root = service
+    sources = agentic.artifacts()
+    del sources["fixtures/flow_01.py"]
+    sources["pyproject.toml"] = audit.digest((review.ROOT / "pyproject.toml").read_bytes())
+    monkeypatch.setattr(agentic, "artifacts", lambda: sources.copy())
+    extra = ["--exercise", "CAP-01", "--seed", "42"] if suite == "all" else []
+    assert invoke("run", "--model", TAG, "--suite", suite, "--exercise", "INF-01", *extra) == 0
+    path, = root.glob("2*")
+    assert "original software release" in capsys.readouterr().err
+    assert not (path / "review.zip").exists()
+    assert not list(path.glob("export-*.json"))
+    assert invoke("status", "--latest") == 0
+    view = results.load(path)
+    assert review.artifacts(view["plan"]) == sources
+
+    def snapshot():
+        return {p.relative_to(root): audit.digest(p.read_bytes()) for p in root.rglob("*") if p.is_file()}
+
+    # A rejected export must not even start a report refresh or a review prompt.
+    monkeypatch.setattr(results, "render", lambda *args: pytest.fail("unexpected render"))
+    monkeypatch.setattr(review, "prompt", lambda *args: pytest.fail("unexpected prompt"))
+    for name in ("review.zip", "export-original.json"):
+        (path / name).write_bytes(b"original")
+    before = snapshot()
+    assert invoke("export", "--latest") == 1
+    assert "original software release" in capsys.readouterr().err
+    assert snapshot() == before
+
+    # A prior import selects the updated handoff instead of the original.
+    (path / "prior-decisions.json").write_bytes(b"{}")
+    (path / "review-updated.zip").write_bytes(b"updated")
+    before = snapshot()
+    commands = [["export"], ["import-review", "--judgments", str(root / "missing.json")]]
+    if suite == "all":
+        commands.append(["review"])
+    for command in commands:
+        assert invoke(*command, "--latest") == 1
+        assert "original software release" in capsys.readouterr().err
+        assert snapshot() == before
+    review.optional_export(path, view)
+    assert "original software release" in capsys.readouterr().err
+    assert snapshot() == before
 
 
 def test_export_missing_contract_snapshot(service, capsys):

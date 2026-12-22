@@ -128,7 +128,18 @@ mojoski-ai run --model 'gemma4:12b' --model 'qwen3.5:9b' --model-option 'gemma4:
 
 A model has to choose what text to generate next. In broad terms, temperature, top-p and top-k control the range and randomness of those choices. Presence and repeat penalties affect how likely the model is to repeat text. Thinking, when supported, lets a model produce a separate reasoning stream before providing its answer or requesting a tool; that extra generation still takes time and uses tokens.
 
-The **context window** is the amount of text (measured in tokens, the pieces of text a model processes) a model can work with at once, including the request, conversation, tool results and its response. A longer context is useful when working with code, but usually consumes more memory. The benchmark defaults to a 65,536-token context and a 32,768-token maximum generation. Those are also the supported ceilings. Both must be positive integers, and generation must fit the context. If your model supports a smaller context, lower both values as needed; its advertised capacity isn't necessarily a suitable runtime setting.
+The **context window** is the amount of text a model can work with at once, including the request, conversation, tool results and response. The benchmark falls back to 65,536 tokens (64K) and supports up to 262,144 (256K). Generation is still capped at 32,768 tokens and must fit within the context. Both settings take positive integers.
+
+To compare context sizes, preview the same model at 128K and 256K in separate runs. Check the settings printed for each suite. Remove `--dry-run` when you're ready to run each comparison. You can leave Ollama's server default alone.
+
+```shell
+mojoski-ai run --model 'gemma4:12b' --suite all --num-ctx 131072 --dry-run
+mojoski-ai run --model 'gemma4:12b' --suite all --num-ctx 262144 --dry-run
+```
+
+For a mixed run, use `--num-ctx 65536` for all models and add `--model-option 'gemma4:12b::num_ctx=131072'` to give just that model 128K.
+
+The benchmark rejects a request above the model's advertised capacity when available. Even a supported size may exceed available RAM or VRAM, slow the run or change GPU placement. A preview cannot verify memory fit. Check `summary.md` for the settings and observed placement before comparing results. A larger window leaves exercise inputs and trial budgets unchanged.
 
 When you specify an option, the benchmark looks for its value in this order:
 
@@ -199,6 +210,8 @@ The summary and configuration record CPU, RAM, display adapters and VRAM (memory
 The run folder contains `summary.md` and, depending on your selection, `inference.csv`/`inference.json`, `cognitive.csv`/`cognitive.json`, and the agentic `results.csv` and individual trial details. The CSV files are useful for spreadsheet comparisons; the local JSON files retain direct requests, answers and measurements. Inference and cognitive assessment are automatic. The export command rebuilds the readable results and optional all-suite review and reporting package from verified evidence. It cannot reconstruct an unsealed exchange. If the optional ZIP can't be generated, including for privacy reasons, your saved results and judgments are still intact; an explicit export reports the failure. A new export or changed judgment retires the old ZIP. See [scoring and results](scoring_and_results.md) for help interpreting what you see.
 
 ## Finish a review
+
+For runs from another software release, check [review package compatibility](reviewing_results.md#reviewing-runs-from-another-release) before exporting or updating judgments.
 
 Start with `summary.md`. Only eligible pending agentic decisions need independent assessment. The inference measurements and cognitive grades are already calculated. The [illustrated explanation of independent evaluation](independent_evaluation.md) covers why this distinction matters.
 

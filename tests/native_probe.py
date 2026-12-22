@@ -1,8 +1,8 @@
 """Synthetic provider inputs for tests below the agent boundary."""
 import httpx
 
-from exercises.category_a import FILE_TASK
-from fixtures.a08 import snapshot
+from exercises.flow_01 import FILE_TASK
+from fixtures.flow_01 import snapshot
 from harness.offline import OfflineEvidence
 from harness.inference import Checkpoint, Run
 from harness.live_transport import LocalTransport

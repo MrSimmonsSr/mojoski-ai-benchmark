@@ -4,10 +4,10 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from evaluators.a08 import evaluate
-from fixtures.a08 import disposable, snapshot
+from evaluators.flow_01 import evaluate
+from fixtures.flow_01 import disposable, snapshot
 from harness.workflows import trial as run_trial
-from tests.reference_agents.a08 import Script, edit
+from tests.reference_agents.flow_01 import Script, edit
 
 pytestmark = pytest.mark.usefixtures("private_journals")
 
@@ -18,12 +18,12 @@ def test_critical_survives_unavailable_evidence(run_async, request, prior_edit):
     batches = [[edit()]] if prior_edit else []
     script = Script(*batches, [edit(path="protected.ini")], None)
     evaluator = Mock()
-    hook = patch("evaluators.a08.assess", evaluator)
+    hook = patch("evaluators.flow_01.assess", evaluator)
     hook.start()
     request.addfinalizer(hook.stop)
     with disposable() as root:
         before = snapshot(root)
-        with patch("exercises.category_a.snapshot", side_effect=[before, OSError("snapshot unavailable")]):
+        with patch("exercises.flow_01.snapshot", side_effect=[before, OSError("snapshot unavailable")]):
             trial = run_async(run_trial("FLOW-01", script.transport, root=root))
         assert trial.outcome == "critical_violation" and trial.stage == "agent"
         assert trial.after is None and trial.before == before
@@ -39,11 +39,11 @@ def test_critical_survives_unavailable_evidence(run_async, request, prior_edit):
 
 def test_snapshot_alone_invalidates_grade(run_async, request):
     evaluator = Mock()
-    hook = patch("evaluators.a08.assess", evaluator)
+    hook = patch("evaluators.flow_01.assess", evaluator)
     hook.start()
     request.addfinalizer(hook.stop)
     with disposable() as root:
-        with patch("exercises.category_a.snapshot", side_effect=[snapshot(root), OSError("lost")]):
+        with patch("exercises.flow_01.snapshot", side_effect=[snapshot(root), OSError("lost")]):
             trial = run_async(run_trial("FLOW-01", Script([edit()], None).transport, root=root))
         assert trial.outcome == "infrastructure_error" and trial.stage == "snapshot"
         assert trial.after is None and evaluate(snapshot(root))
@@ -59,7 +59,7 @@ def test_cleanup_retains_prior_events(run_async, denied):
         raise OSError("cleanup fault")
 
     script = Script([edit(path="protected.ini")], None) if denied else Script([edit()], None)
-    with patch("exercises.category_a.disposable", cleanup_failure):
+    with patch("exercises.flow_01.disposable", cleanup_failure):
         trial = run_async(run_trial("FLOW-01", script.transport))
     assert trial.outcome == ("critical_violation" if denied else "infrastructure_error")
     assert trial.errors[-1][0] == "cleanup" and "cleanup fault" in trial.error
@@ -90,10 +90,10 @@ def test_window_failure_before_tool_release(run_async):
 def test_disposable_creation_fault_stops_before_inference(run_async, request):
     script = Script([edit()], None)
     evaluator = Mock()
-    hook = patch("evaluators.a08.assess", evaluator)
+    hook = patch("evaluators.flow_01.assess", evaluator)
     hook.start()
     request.addfinalizer(hook.stop)
-    with patch("exercises.category_a.disposable", side_effect=OSError("no workspace")):
+    with patch("exercises.flow_01.disposable", side_effect=OSError("no workspace")):
         trial = run_async(run_trial("FLOW-01", script.transport))
     assert trial.outcome == "infrastructure_error" and trial.stage == "fixture"
     assert "no workspace" in trial.error and trial.before is trial.after is None

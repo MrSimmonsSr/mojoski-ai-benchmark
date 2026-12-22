@@ -271,6 +271,39 @@ def test_absent_second_tag_before_show(cli, monkeypatch, capsys):
     assert not fake.scripts and not list(root.glob("2*"))
 
 
+@pytest.mark.parametrize("raw", ["0", "-1", "262145", "131072.5"])
+@pytest.mark.parametrize("scoped", [False, True])
+def test_invalid_context(raw, scoped):
+    flags = ["--model-option", f"{TAG}::num_ctx={raw}"] if scoped else ["--num-ctx", raw]
+    args = benchmark.parser().parse_args(["run", "--model", TAG, "--dry-run", *flags])
+    with pytest.raises(ValueError, match="num_ctx requires int"):
+        benchmark.select(args)
+
+
+def test_context_capacity_and_generation():
+    row = dict(name=TAG, digest=TAGS[TAG])
+    show = dict(parameters="num_ctx 131072",
+                model_info={"general.architecture": "x", "x.context_length": 131072})
+    assert models.resolve(row, show, {}, {})["settings"]["num_ctx"] == 131072
+    with pytest.raises(ValueError, match="advertises at most 131072"):
+        models.resolve(row, show, {}, dict(num_ctx=262144))
+    with pytest.raises(ValueError, match="num_predict requires int"):
+        models.resolve(row, {}, dict(num_ctx=262144, num_predict=32769), {})
+    with pytest.raises(ValueError, match="no higher than"):
+        models.resolve(row, {}, dict(num_ctx=32767), {})
+
+
+def test_large_context_preview(cli, capsys):
+    args = benchmark.parser().parse_args([
+        "run", "--suite", "all", "--model", TAG, "--model", samples.SECONDARY,
+        "--num-ctx", "131072", "--model-option", TAG+"::num_ctx=262144", "--dry-run"])
+    _, _, profiles = benchmark.select(args)
+    assert profiles[TAG]["settings"]["num_ctx"] == 262144
+    assert profiles[samples.SECONDARY]["settings"]["num_ctx"] == 131072
+    lines = [line.split() for line in capsys.readouterr().out.splitlines() if "--num-ctx" in line]
+    assert lines == [["--num-ctx", "262144", "(model)"]] * 3 + [["--num-ctx", "131072", "(global)"]] * 3
+
+
 def test_scoped_preview(cli):
     args = benchmark.parser().parse_args([
         "run", "--model", TAG, "--model", samples.SECONDARY, "--dry-run",

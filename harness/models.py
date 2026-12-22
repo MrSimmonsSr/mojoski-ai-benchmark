@@ -12,8 +12,8 @@ from .ollama_adapter import decode
 ORIGIN = "http://127.0.0.1:11434/api/"
 INFERENCE_GENERATION_LIMIT = 2048
 
-# Upper bounds enforce supported per-send options within exercise resource ceilings.
-LIMITS = dict(num_ctx=(int, 1, 65536), num_predict=(int, 1, 32768),
+# The per-request context limit is independent of the fixed agentic trial budget.
+LIMITS = dict(num_ctx=(int, 1, 262144), num_predict=(int, 1, 32768),
               temperature=(float, 0, 2), top_p=(float, 0, 1), top_k=(int, 0, 2**31-1),
               presence_penalty=(float, -2, 2), repeat_penalty=(float, 0, 2))
 TAG = re.compile(r"(?:(?:(?P<host>\w[\w.-]{0,254})/)?(?P<namespace>\w[\w-]{0,79})/)?"

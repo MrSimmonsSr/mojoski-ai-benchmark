@@ -1,5 +1,5 @@
 """Scripted edits to the public projects. Never import or execute submitted code."""
-from tests.reference_agents.category_a import call
+from tests.reference_agents.scripted import call
 
 
 EDGE_TEST = """import unittest

@@ -4,8 +4,8 @@ from difflib import unified_diff
 from harness.audit import digest
 from harness.coding_isolation import ContainedLimit, Job
 from harness.inference import canonical
-from tools.category_a import capability, field, integer
-from tools.category_b import error, ok
+from tools.schemas_and_contacts import capability, field, integer
+from tools.responses_and_orders import error, ok
 
 
 def listing(project, args):
