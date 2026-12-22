@@ -42,13 +42,14 @@ class LinuxObservationTests(unittest.TestCase):
             Path, "is_symlink", return_value=False
         ), patch.object(Path, "lstat", return_value=endpoint), patch.object(
             docker_worker.DockerWorker, "cli", side_effect=[
-                json.dumps(["name=rootless"]), details
+                json.dumps(dict(SecurityOptions=["name=rootless"], CgroupVersion="2",
+                                CgroupDriver="systemd")), details
             ]) as cli:
             worker = docker_worker.DockerWorker(())
         self.assertEqual(worker.prefix[1:],
                          ["--host", f"unix:///run/user/{os.getuid()}/docker.sock"])
         self.assertEqual(cli.call_args_list[0].args,
-                         ("info", "--format", "{{json .SecurityOptions}}"))
+                         ("info", "--format", "{{json .}}"))
         self.assertEqual(cli.call_args_list[1].args, ("image", "inspect", IMAGE))
 
     def fixture(self, base):

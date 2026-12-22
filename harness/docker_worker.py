@@ -127,8 +127,11 @@ class DockerWorker:
                     and stat.S_ISSOCK(endpoint.st_mode) and endpoint.st_uid == os.getuid(),
                     "local rootless Docker engine unavailable")
             self.prefix = [str(binary), "--host", "unix://" + str(socket)]
-            security = json.loads(self.cli("info", "--format", "{{json .SecurityOptions}}"))
-            require("name=rootless" in security, "Docker engine is not rootless")
+            engine = json.loads(self.cli("info", "--format", "{{json .}}"))
+            require("name=rootless" in engine.get("SecurityOptions", ())
+                    and engine.get("CgroupVersion") == "2"
+                    and engine.get("CgroupDriver") == "systemd",
+                    "rootless Docker cgroup policy unavailable")
         else:
             require(sys.platform == "win32", "unsupported Docker host")
             binary = Path(os.environ["LOCALAPPDATA"]) / "Programs/DockerDesktop/resources/bin/docker.exe"
